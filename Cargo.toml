@@ -9,7 +9,7 @@ readme = "README.md"
 
 [dependencies]
 anyhow = "1"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 serde_json = "1"
 tiny_http = "0.12"
 yaml-rust2 = { version = "0.13.2", default-features = false }
