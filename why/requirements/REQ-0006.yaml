@@ -1,0 +1,6 @@
+id: REQ-0006
+name: Documentation Is Listed
+area: search
+description: >-
+  Markdown is indexed as documentation only when the docs patterns of the repository file list it, a repository without docs has none, and the preloaded agent files AGENTS.md and CLAUDE.md in the root are never indexed.
+rationale: Agents should find the documents that help them, not every Markdown file.

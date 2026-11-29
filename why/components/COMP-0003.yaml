@@ -1,0 +1,21 @@
+id: COMP-0003
+name: Graph and Search
+purpose: Keeps the graph of each repository in memory and answers search, neighbor and ownership questions.
+scope:
+- Builds the adjacency lists and the search index.
+- Ranks search results and finds neighbors up to a depth.
+- Names the owners of files.
+out_of_scope:
+- description: Reading files from disk.
+  owner: COMP-0002
+must_not:
+- Read or write files.
+files:
+- src/graph.rs
+depends_on:
+- COMP-0002
+- COMP-0006
+requirements:
+- REQ-0008
+- REQ-0009
+- REQ-0010

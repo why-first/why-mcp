@@ -1,0 +1,6 @@
+id: REQ-0009
+name: Neighbors in Both Directions
+area: graph
+description: >-
+  Neighbor queries follow every relation from either end up to a requested depth and report the shortest distance of each artifact.
+rationale: An agent asks what surrounds an artifact, whichever side stores the relation.

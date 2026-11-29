@@ -1,0 +1,10 @@
+.idea/
+.DS_Store
+/target/
+/dist/
+
+# Local configuration and recorded usage live in ~/.why-mcp, never here.
+/why.yaml
+/data/
+.venv/
+.ruff_cache/

@@ -1,0 +1,8 @@
+id: REQ-0017
+name: Native Release Targets
+area: distribution
+description: >-
+  A release contains a native executable for macOS on Apple Silicon (`aarch64-apple-darwin`) and Intel (`x86_64-apple-darwin`) and for Linux on x86-64 (`x86_64-unknown-linux-gnu`) and ARM64 (`aarch64-unknown-linux-gnu`).
+rationale: Installing the server is the download of one file for the machine at hand.
+decisions:
+- DEC-0001

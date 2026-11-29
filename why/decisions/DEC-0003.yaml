@@ -1,0 +1,8 @@
+id: DEC-0003
+name: Telemetry Is Opt-In and Local
+context: >-
+  Whoever uses the server for a project wants to know whether it is worth its cost: if agents do not use it or find it unhelpful, it only costs tokens. Only the usage of the agents and their own feedback can answer that, but a tool must not record the questions of its users unasked.
+decision: >-
+  Usage log and feedback tool are off by default. The user turns them on in the local configuration, and they write only to the local data directory, which is never committed or sent anywhere. The web UI shows what was recorded.
+rationale: >-
+  The recording gives the user evidence to decide per project whether to keep the server: either the agents confirm that they use it and that it helps, or they do not and it can be switched off. Because it is optional, local and visible, nobody is recorded without knowing.

@@ -1,0 +1,27 @@
+id: COMP-0002
+name: Ingestion
+purpose: Turns the files of one repository into nodes, relations and texts and rebuilds them when the files change.
+scope:
+- Parses artifacts, contract documents and Markdown.
+- Finds references, test citations and documentation.
+- Fingerprints the source files and rebuilds changed repositories, keeping the previous graph on a half-written file.
+out_of_scope:
+- description: Deciding which repositories are served.
+  owner: COMP-0001
+- description: Searching and ranking.
+  owner: COMP-0003
+must_not:
+- Write to any repository.
+files:
+- src/ingest.rs
+- src/fresh.rs
+depends_on:
+- COMP-0001
+- COMP-0003
+- COMP-0006
+requirements:
+- REQ-0003
+- REQ-0004
+- REQ-0005
+- REQ-0006
+- REQ-0012

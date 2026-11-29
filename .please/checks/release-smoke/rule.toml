@@ -1,0 +1,9 @@
+id = "release-smoke"
+version = "1.0"
+name = "Release smoke test"
+description = "The release candidate executable passes its smoke test"
+run_at = ["release"]
+
+[check]
+command = "python3 @rule/smoke.py"
+timeout_seconds = 120

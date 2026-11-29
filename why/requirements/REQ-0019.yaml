@@ -1,0 +1,8 @@
+id: REQ-0019
+name: Contracts Carry Their Version
+area: tools
+description: >-
+  A contract returned by get names its API and the compatibility version of that API. When its schema is too large to
+  return, get returns an outline of the schema (type, required fields, property and definition names) with the note
+  on how to fetch it whole.
+rationale: An agent learns which promise a contract belongs to and whether the large schema is worth fetching, without loading all of it.

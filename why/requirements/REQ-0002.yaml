@@ -1,0 +1,8 @@
+id: REQ-0002
+name: Stdio Server, Separate Web UI
+area: serving
+description: >-
+  The MCP server speaks only over standard input and output and opens no network port, and the web UI is a separate subcommand that listens on the local machine only.
+rationale: A tool that agents start for themselves must not open a network port on its own.
+test_exemption: >-
+  The native-smoke and release-smoke rules run both the MCP session and the web UI of the built executable; a unit test cannot hold the port binding.

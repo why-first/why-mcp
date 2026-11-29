@@ -1,0 +1,6 @@
+id: REQ-0003
+name: Artifact Graph
+area: graph
+description: >-
+  Requirements, decisions, components, API contracts and contracts become typed nodes, each reference becomes one relation stored once and followed in both directions.
+rationale: One stored relation answers questions from either end without duplicate data.

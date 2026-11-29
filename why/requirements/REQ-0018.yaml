@@ -1,0 +1,8 @@
+id: REQ-0018
+name: Release Archive Contract
+area: distribution
+description: >-
+  Each release archive is named by version and target and holds one directory of the same name with the executable, the README, the license and an example configuration, and a checksum file lists every archive.
+rationale: A download can be verified and unpacked the same way for every platform.
+decisions:
+- DEC-0001

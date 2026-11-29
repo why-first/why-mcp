@@ -1,0 +1,7 @@
+ci
+deps
+docs
+config
+tests
+mcp
+web

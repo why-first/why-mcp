@@ -1,0 +1,8 @@
+id: REQ-0001
+name: Repositories Are Read Only
+area: graph
+description: >-
+  The server never writes to a served repository.
+rationale: Agents and people can rely on the server never changing the files they work on.
+decisions:
+- DEC-0001

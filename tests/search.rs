@@ -1,0 +1,132 @@
+mod support;
+
+use support::{COMPONENT, DECISION, Fixture, MARK};
+
+fn ids(hits: &[why_mcp::graph::Hit]) -> Vec<String> {
+    hits.iter().map(|h| h.s.id.clone()).collect()
+}
+
+// @verifies REQ-0008
+#[test]
+fn word_stems_match_and_names_rank_first() {
+    let f = Fixture::new();
+    f.requirement(1, "Query matching", "Searching finds artifacts.", "");
+    f.requirement(
+        2,
+        "Other",
+        "Queries are matched by word stem in the rationale text.",
+        "",
+    );
+    let graph = f.graph();
+    let hits = graph.view("demo").unwrap().search("queries", "", 10);
+    assert_eq!(ids(&hits)[0], "REQ-0001");
+    assert_eq!(ids(&hits).len(), 2);
+}
+
+// @verifies REQ-0008
+#[test]
+fn all_terms_must_match_before_a_partial_result_is_offered() {
+    let f = Fixture::new();
+    f.requirement(1, "First", "Alpha beta gamma.", "");
+    f.requirement(2, "Second", "Alpha only.", "");
+    let graph = f.graph();
+    let view = graph.view("demo").unwrap();
+    let (hits, partial) = view.search_ex("alpha beta", "", 10);
+    assert_eq!((ids(&hits), partial), (vec!["REQ-0001".to_string()], false));
+    let (hits, partial) = view.search_ex("alpha unknownword", "", 10);
+    assert!(partial);
+    assert_eq!(hits.len(), 2);
+}
+
+// @verifies REQ-0006, REQ-0008
+#[test]
+fn listed_markdown_is_searchable_as_doc_next_to_the_artifacts() {
+    let f = Fixture::new();
+    f.requirement(1, "Garden", "The words rabbit and carrot.", "");
+    f.write("README.md", "# Garden\n\nThe words rabbit and carrot.\n");
+    f.declare(&[("docs", &["README.md"])]);
+    let graph = f.graph();
+    let mut found: Vec<_> = graph
+        .view("demo")
+        .unwrap()
+        .search("rabbit carrot", "", 10)
+        .into_iter()
+        .map(|h| (h.s.id, h.s.kind))
+        .collect();
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            ("README.md".to_string(), "Doc".to_string()),
+            ("REQ-0001".to_string(), "Requirement".to_string())
+        ]
+    );
+}
+
+// @verifies REQ-0008
+#[test]
+fn the_type_filter_narrows_the_result() {
+    let f = Fixture::new();
+    f.requirement(1, "Containers", "Docker is used.", "");
+    f.write(
+        "why/decisions/DEC-0001.yaml",
+        &DECISION.replace("Match word stems.", "Docker is used."),
+    );
+    let graph = f.graph();
+    assert_eq!(
+        ids(&graph.view("demo").unwrap().search("docker", "Decision", 10)),
+        ["DEC-0001"]
+    );
+}
+
+fn connected() -> Fixture {
+    let f = Fixture::new();
+    f.requirement(
+        1,
+        "Search words",
+        "Queries match word stems.",
+        "decisions:\n- DEC-0001\n",
+    );
+    f.write("why/decisions/DEC-0001.yaml", DECISION);
+    f.write("why/components/COMP-0001.yaml", COMPONENT);
+    f.write("src/search.rs", "fn main() {}\n");
+    f.write("tests/search.rs", &format!("// {MARK} REQ-0001\n"));
+    f.declare(&[("tests", &["tests/**"])]);
+    f
+}
+
+// @verifies REQ-0009
+#[test]
+fn relations_are_followed_in_both_directions() {
+    let graph = connected().graph();
+    let view = graph.view("demo").unwrap();
+    let (seen, _) = view.bfs(&["REQ-0001".to_string()], 1, true);
+    let mut near: Vec<_> = seen.items.iter().map(|(id, _)| id.clone()).collect();
+    near.sort();
+    assert_eq!(
+        near,
+        ["COMP-0001", "DEC-0001", "REQ-0001", "tests/search.rs"]
+    );
+    let (seen, _) = view.bfs(&["DEC-0001".to_string()], 2, true);
+    assert_eq!(seen.get("COMP-0001").unwrap().distance, 2);
+}
+
+// @verifies REQ-0010
+#[test]
+fn files_are_attributed_to_their_component_and_tests_to_their_requirements() {
+    let graph = connected().graph();
+    let own = graph.view("demo").unwrap().for_files(&[
+        "src/search.rs".into(),
+        "tests/search.rs".into(),
+        "src/unknown.rs".into(),
+    ]);
+    assert_eq!(
+        own.comps.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
+        ["COMP-0001"]
+    );
+    assert_eq!(
+        own.tests,
+        [("tests/search.rs".to_string(), vec!["REQ-0001".to_string()])]
+    );
+    assert_eq!(own.unowned, ["src/unknown.rs"]);
+}

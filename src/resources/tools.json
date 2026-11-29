@@ -1,0 +1,241 @@
+[
+  {
+    "name": "search",
+    "description": "Full-text search; all terms must match (falls back to any term, marked `partial`). Matches in name and\n    description rank above rationale and other fields. A match inside a contract's document or schema shows the\n    contract; Markdown outside why/ (type Doc) ranks below artifacts. Output lines:\n    `id | type | name | score`. repo=\"all\" searches every served repository (ids become repo:ID).\n\n    type filters: Requirement, Decision, Component, ApiContract, Contract, Document, Test.\n    Note: tokens are word stems (\"import\" finds \"imported\"); for substrings or paths use find_text.\n    ",
+    "inputSchema": {
+      "properties": {
+        "query": {
+          "title": "Query",
+          "type": "string"
+        },
+        "type": {
+          "default": "",
+          "title": "Type",
+          "type": "string"
+        },
+        "limit": {
+          "default": 10,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "repo": {
+          "default": "",
+          "title": "Repo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "searchArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "find_text",
+    "description": "Literal, case-insensitive substring search over the complete text of all artifacts and documents\n    (inside why/, including contract documents and schemas) and docs/ and README.md (type Doc). Use for paths,\n    file names, keys or phrases, e.g. to find every place that mentions `ruleset.toml`. repo=\"all\" searches every\n    served repository (ids become repo:ID). Output: one line per hit (`id | type | name`) with up to 3 snippets.",
+    "inputSchema": {
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "limit": {
+          "default": 20,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "repo": {
+          "default": "",
+          "title": "Repo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "find_textArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get",
+    "description": "Full artifact (YAML content as `document`, or `content` for a Document) plus compact\n    direct `relations` (`SRC -REL-> DST | type | name`). For a Requirement, `code_files` lists the files of the\n    components that realize it (where to look in the code, derived from the checked component data). For a\n    Contract, `api` and `api_version` name its API and the compatibility version, and `files` holds its Markdown\n    document and, when small (up to 1500 characters), its schema; for a larger one `schema_summary` outlines it\n    (required fields, property and definition names); pass include_schema=true for the whole schema.\n    An id that does not exist in this repository but in exactly one other is resolved there (`resolved_in`);\n    if several have it, they are listed under `exists_in`.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "include_files": {
+          "default": true,
+          "title": "Include Files",
+          "type": "boolean"
+        },
+        "include_schema": {
+          "default": false,
+          "title": "Include Schema",
+          "type": "boolean"
+        },
+        "repo": {
+          "default": "",
+          "title": "Repo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "getArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "neighbors",
+    "description": "Use when implementing or planning an issue: find the requirements, decisions, components and contracts\n    affected, starting from every ID the issue names (all at once), ordered by distance.\n\n    Relations are followed in both directions. Compact output, one line per artifact:\n    `id | type | name | d<distance> via <known id> <edge>` where the edge reads\n    `known -REL-> id` (stored direction) or `id -REL-> known`. depth 1 = direct neighbors,\n    2 = their neighbors, max 4. `types` filters which artifact types are *returned*\n    (Requirement, Decision, Component, ApiContract, Contract, Document); traversal is unfiltered.\n    References from other repositories (repo:ID) show at most max_per_repo (3) per repository; 0 lists all.\n    Within a distance tests come after requirements, decisions and contracts, and the most specific connections first (a link through a component with few\n    requirements outranks one through a component with fifty). Start ids are not repeated.\n    verbose=true returns the full records as JSON.\n    Artifacts with many relations (components, big contracts) are returned but, beyond the first\n    step, not expanded; with several start ids a hub among them lists only its non-requirement\n    neighbors and a count (pass types=[\"Requirement\"] or expand_hubs=true to list them): a hub would otherwise drown the result. They are listed at the end;\n    query them directly with their own id, or pass expand_hubs=true.\n    ",
+    "inputSchema": {
+      "properties": {
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ids",
+          "type": "array"
+        },
+        "depth": {
+          "default": 1,
+          "title": "Depth",
+          "type": "integer"
+        },
+        "types": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Types"
+        },
+        "max_results": {
+          "default": 40,
+          "title": "Max Results",
+          "type": "integer"
+        },
+        "verbose": {
+          "default": false,
+          "title": "Verbose",
+          "type": "boolean"
+        },
+        "expand_hubs": {
+          "default": false,
+          "title": "Expand Hubs",
+          "type": "boolean"
+        },
+        "max_per_repo": {
+          "default": 3,
+          "title": "Max Per Repo",
+          "type": "integer"
+        },
+        "repo": {
+          "default": "",
+          "title": "Repo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "title": "neighborsArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "related",
+    "description": "Requirements most closely related to one requirement, even without a direct link: they share a\n    component, decision, contract, test file or area with it, weighted by how specific the shared item is.\n    Use it after neighbors to find siblings the issue did not name (e.g. the other rules about the same\n    behavior). Lines: `id | Requirement | name | score | shared items`.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "limit": {
+          "default": 10,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "repo": {
+          "default": "",
+          "title": "Repo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "relatedArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "for_files",
+    "description": "Use when implementing an issue and for the final consistency check: which components own the files you\n    touch, and which requirements do they realize? Pass the\n    repo-relative paths of the files a change touches (e.g. `src/parser.py`). Use it to find the\n    specification a change must respect, independent of the IDs named in an issue.\n    Requirements are listed per component as ids only (use `get` or `search` for details);\n    a component realizes many requirements, so narrow down with the file's subject.\n    Test files are answered with the requirements they cite, files under why/ with the artifact they\n    hold; other files that no component owns are reported as unowned.",
+    "inputSchema": {
+      "properties": {
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "array"
+        },
+        "repo": {
+          "default": "",
+          "title": "Repo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "paths"
+      ],
+      "title": "for_filesArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "read_file",
+    "description": "Read a file by its repo-relative path: inside why/ or listed as documentation or tests in\n    why/repository.yaml. For a directory it lists the entries.",
+    "inputSchema": {
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "repo": {
+          "default": "",
+          "title": "Repo",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "read_fileArguments",
+      "type": "object"
+    }
+  },
+  {
+    "name": "reindex",
+    "description": "Force a rebuild of all graphs. Normally unnecessary: changed files are detected on every call.",
+    "inputSchema": {
+      "properties": {},
+      "title": "reindexArguments",
+      "type": "object"
+    }
+  }
+]

@@ -1,0 +1,6 @@
+id: REQ-0012
+name: The Graph Follows the Files
+area: graph
+description: >-
+  The graph is rebuilt when a source file changed, a repository that gains a why folder is served, and a half-written file keeps the previous graph until the next call.
+rationale: Answers must match the files that an agent has just edited.

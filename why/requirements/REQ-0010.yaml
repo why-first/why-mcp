@@ -1,0 +1,6 @@
+id: REQ-0010
+name: File Ownership
+area: graph
+description: >-
+  For a list of paths the server names the components that own them, the requirements the test files among them cite, and the paths that nobody owns.
+rationale: An agent about to change files learns the responsibilities and requirements that apply.

@@ -1,0 +1,6 @@
+id: REQ-0004
+name: Qualified References
+area: graph
+description: >-
+  An artifact may reference another repository as repo:ID, which is kept as a cross-repository reference, while IDs that are part of a path or a URL are no references.
+rationale: Links between repositories must resolve without mistaking file names for references.

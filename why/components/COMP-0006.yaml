@@ -1,0 +1,15 @@
+id: COMP-0006
+name: Documents and Values
+purpose: Reads YAML into an order-preserving value and writes JSON text.
+scope:
+- Parses YAML documents.
+- Renders JSON with the key order kept.
+out_of_scope:
+- description: Interpreting artifacts.
+  owner: COMP-0002
+must_not:
+- Read or write files.
+files:
+- src/json.rs
+- src/yaml.rs
+depends_on: []

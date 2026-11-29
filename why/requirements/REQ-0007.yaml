@@ -1,0 +1,6 @@
+id: REQ-0007
+name: Declared Locations Win
+area: graph
+description: >-
+  Where the repository file lists tests or docs the server uses exactly these, and the local configuration only supplies what the repository file leaves out.
+rationale: The repository knows its own layout better than a local guess.

@@ -1,0 +1,19 @@
+id: COMP-0001
+name: Configuration
+purpose: Decides which repositories are served and how their tests and documentation are found.
+scope:
+- Reads the local configuration and the repository file of each repository.
+- Matches glob patterns against paths.
+out_of_scope:
+- description: Reading the files that the settings point to.
+  owner: COMP-0002
+must_not:
+- Write to any repository or to the configuration.
+files:
+- src/config.rs
+- src/glob.rs
+depends_on:
+- COMP-0006
+requirements:
+- REQ-0007
+- REQ-0015

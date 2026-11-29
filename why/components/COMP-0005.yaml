@@ -1,0 +1,22 @@
+id: COMP-0005
+name: Web UI
+purpose: Lets a person browse the graph and the recorded usage and feedback in a browser on the local machine.
+scope:
+- Shows artifacts, their relations and search results.
+- Shows the recorded usage and feedback when telemetry is on.
+out_of_scope:
+- description: Answering agents over MCP.
+  owner: COMP-0004
+must_not:
+- Change any file of a repository.
+- Listen on any address but the local machine.
+files:
+- src/web.rs
+- src/resources/web.css
+depends_on:
+- COMP-0002
+- COMP-0003
+- COMP-0004
+- COMP-0006
+requirements:
+- REQ-0014

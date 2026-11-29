@@ -1,0 +1,8 @@
+id: DEC-0002
+name: In-Memory Graph With SQLite Search
+context: >-
+  An earlier version stored the graph in a graph database that had to be installed and run as a service. A repository holds at most a few hundred artifacts, and reading all of its structure is fast, even in a large repository.
+decision: >-
+  The graph lives in memory as lookup tables rebuilt from the files, and a SQLite FTS5 index with word stems, bundled into the executable and kept in memory, provides the search. No external data store is used.
+rationale: >-
+  No technology is introduced without a reason, and nothing here calls for a heavyweight store: reading the whole structure is quick enough, and access to it from memory is faster than any external store could make it. SQLite search adds word stems and bm25 ranking without a service.

@@ -1,0 +1,199 @@
+# Why MCP
+
+**What and how are in the code. Y is not. This server lets coding agents find it.**
+
+Why MCP serves the [Why](https://github.com/why-first/why) of your repositories to coding agents over the Model Context Protocol: requirements, decisions, components and contracts as a graph with full-text search, so an agent finds what constrains a change before it makes the change.
+
+It is experimental. It is one small executable that only reads your repositories.
+
+## What an agent can do with it
+
+| Tool | Use |
+|---|---|
+| `search` | Find artifacts by topic words. Word stems match, names rank first, and a `partial` mark says that only some terms matched. |
+| `find_text` | Find a path, key or phrase in the artifacts and in the documentation that the repository lists. |
+| `get` | Read one artifact in full, with its relations. |
+| `neighbors` | Walk the relations around artifacts up to a depth, filtered by type, in both directions and across repositories. |
+| `related` | Rank the requirements that share a component, decision, contract, test file or area with one requirement. |
+| `for_files` | Name the components that own the files you are about to change, the requirements they realize and the tests that cite them. |
+| `read_file` | Read a file inside `why/` or one that the repository lists as documentation or tests. |
+| `reindex` | Force a rebuild. Normally unnecessary: changed files are detected on every call. |
+
+Every tool takes `repo`, the name of the repository in your configuration. `repo="all"` searches every served repository, and an id prefixed with the name of another repository and a colon points into that repository.
+
+## Install
+
+Why MCP is one native executable without dependencies for macOS and Linux (Apple Silicon and Intel, x86-64 and ARM64). There is no Windows build.
+
+1. Download the archive for your platform from the [latest release](https://github.com/why-first/why-mcp/releases/latest): `why-mcp-vX.Y.Z-aarch64-apple-darwin.tar.gz`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu`. Check it against `SHA256SUMS`, unpack it and put `why-mcp` where you keep programs, for example `~/.local/bin`.
+
+   ```bash
+   tar -xzf why-mcp-v0.1.0-aarch64-apple-darwin.tar.gz
+   install -m 755 why-mcp-v0.1.0-aarch64-apple-darwin/why-mcp ~/.local/bin/
+   ```
+
+   The macOS executable is not notarized yet. If macOS blocks it, remove the quarantine mark once: `xattr -d com.apple.quarantine ~/.local/bin/why-mcp`.
+
+2. Create your configuration. `~/.why-mcp` holds everything that belongs to your machine: `why.yaml` and, if you turn the telemetry on, the recorded `data/`. Set `WHY_MCP_HOME` to use another place. The archive contains `why.example.yaml` to start from; this is what it looks like:
+
+   ```yaml
+   # ~/.why-mcp/why.yaml: one entry per repository that has a why/ folder
+   repos:
+     my-service:
+       path: ~/src/my-service
+     my-library:
+       path: ~/src/my-library
+
+   # Optional. Usage log and feedback tool, off by default (see Privacy).
+   telemetry: false
+   ```
+
+   The name is what every tool takes as `repo`. A repository is served when it has a `why/` folder.
+
+3. Register the server with your agent. The command is always the path to the executable, without arguments.
+
+To build it yourself instead: `cargo build --release` produces `target/release/why-mcp`.
+
+### Claude Code
+
+```bash
+claude mcp add --scope user why -- ~/.local/bin/why-mcp
+```
+
+Use `--scope local` for the current project only, or `--scope project` to share it through `.mcp.json`.
+
+### OpenAI Codex
+
+```bash
+codex mcp add why -- ~/.local/bin/why-mcp
+```
+
+or in `~/.codex/config.toml` (or a trusted project's `.codex/config.toml`):
+
+```toml
+[mcp_servers.why]
+command = "/home/you/.local/bin/why-mcp"
+```
+
+### OpenCode
+
+In `opencode.json` (project) or `~/.config/opencode/opencode.json` (global):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "why": {
+      "type": "local",
+      "command": ["/home/you/.local/bin/why-mcp"],
+      "enabled": true
+    }
+  }
+}
+```
+
+The layout of newer OpenCode versions differs; check the [OpenCode MCP documentation](https://opencode.ai/docs/mcp-servers/) for yours.
+
+### Gemini CLI
+
+In `~/.gemini/settings.json` (or `.gemini/settings.json` in a project):
+
+```json
+{
+  "mcpServers": {
+    "why": { "command": "/home/you/.local/bin/why-mcp" }
+  }
+}
+```
+
+### Cursor
+
+In `~/.cursor/mcp.json` (or `.cursor/mcp.json` in a project):
+
+```json
+{
+  "mcpServers": {
+    "why": { "command": "/home/you/.local/bin/why-mcp" }
+  }
+}
+```
+
+### VS Code (GitHub Copilot)
+
+In `.vscode/mcp.json` or your user profile's MCP configuration:
+
+```json
+{
+  "servers": {
+    "why": { "type": "stdio", "command": "/home/you/.local/bin/why-mcp" }
+  }
+}
+```
+
+### Any other client
+
+Every client that can start a stdio MCP server works: give it the command `why-mcp` (with its full path) and no arguments. The executable writes only protocol messages to standard output.
+
+Agents use the server more reliably with a rule in their instructions, for example: "Use the `why` server first to find requirements, decisions and components, and pass `repo`."
+
+### Running it in a container
+
+The executable reads your repositories and never writes to them. If you want an extra layer anyway, run it in a container without a network and with read-only mounts. The paths in `why.yaml` are then the paths inside the container.
+
+```dockerfile
+FROM debian:stable-slim
+COPY why-mcp /usr/local/bin/why-mcp
+ENTRYPOINT ["why-mcp"]
+```
+
+```bash
+docker run --rm -i --network none \
+  -v ~/.why-mcp:/root/.why-mcp:ro \
+  -v ~/src/my-service:/repos/my-service:ro \
+  why-mcp-local
+```
+
+## What the server reads
+
+Besides `why/`, a repository says in its own `why/repository.yaml` what else is worth reading:
+
+```yaml
+code:
+  - src/**
+tests:
+  - tests/**
+docs:
+  - README.md
+  - docs/**
+```
+
+- `tests` lists the test files. A test cites a requirement with `@verifies REQ-NNNN` on a line of the file, in any comment syntax, and only files that cite a requirement become `Test` nodes. Without `tests`, files in a test directory or with a test file name are tried.
+- `docs` lists the Markdown that is searchable as documentation. Without it a repository has none, and `AGENTS.md` and `CLAUDE.md` in the root are never indexed.
+- The repository file is described in the [Why specification](https://github.com/why-first/why/blob/main/spec/README.md#repository-file). `~/.why-mcp/why.yaml` can supply `docs` and `tests` for repositories that do not declare them.
+
+## How it works
+
+Each repository becomes a graph in memory: nodes for requirements, decisions, components, API contracts and contracts, the documents inside `why/` and the test files, and one relation per reference (`DECIDED_BY`, `REALIZES`, `DEPENDS_ON`, `DELEGATES_TO`, `SPECIFIES`, `CONTAINS`, `SUPERSEDES`, `DOCUMENTED_BY`, `LINKS_TO`, `VERIFIES`, `MENTIONS`). A relation is stored once and followed in both directions. SQLite full-text search with word stems and weighted columns ranks the results. The graph is rebuilt when a source file changes, and a half-written file keeps the previous graph.
+
+## Web UI
+
+`why-mcp web` starts a read-only browser view on `http://127.0.0.1:8765`: the artifacts by type, their relations and search (`--port` changes the port). It is never started by the MCP server and listens on the local machine only; do not expose it to a network. Stop it with Ctrl+C.
+
+## Privacy and telemetry
+
+The server records nothing by default. If you want to know whether it is worth keeping for a project, set `telemetry: true` in `~/.why-mcp/why.yaml`: a usage log and a `feedback` tool for the agent then write to `~/.why-mcp/data`, and nothing is ever sent anywhere. `why-mcp web` shows the result at `/feedback` per repository: how often each tool was called, in how many sessions the server was used and how the agents rated it. If they do not use it or find it unhelpful, it only costs tokens and you can switch it off.
+
+## Development
+
+```bash
+mise install && mise run setup    # tools and locked dependencies
+mise run test                     # unit and integration tests
+mise run format                   # rustfmt, Ruff and shfmt
+mise run build                    # the release executable in target/release
+```
+
+The Why of this repository is in [`why/`](why/README.md): requirements, decisions and components, checked by the [Why ruleset](https://github.com/christianpflugradt/repository-catalog/blob/main/docs/why.md).
+
+## License
+
+[Apache-2.0](LICENSE)

@@ -1,0 +1,8 @@
+id: REQ-0013
+name: Telemetry Is Off by Default
+area: serving
+description: >-
+  The usage log and the feedback tool exist only when the local configuration turns the telemetry on, and then they write only to the local data directory.
+rationale: A shared tool must not record the questions of its users unasked or send them anywhere.
+decisions:
+- DEC-0003

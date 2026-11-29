@@ -1,0 +1,22 @@
+purpose: Prove that the built executable works end to end on a fixture repository, without network access beyond localhost.
+problem: Unit and integration tests do not show whether the finished binary works as a whole.
+value: A defect in the overall behavior is found before the push.
+conditions:
+  - statement: The executable reports its version and rejects unknown commands, and answers the MCP handshake, ping and every tool on a fixture repository.
+    rationale: These are the externally visible results that agents depend on.
+  - statement: The web UI answers on a local port and shows the fixture artifacts.
+    rationale: The UI is part of the same executable.
+  - statement: The fixture repository is unchanged afterwards, and no data directory exists while telemetry is off.
+    rationale: The server must never write to a served repository or record anything unasked.
+  - statement: When a release tag is given, the executable's version matches it.
+    rationale: It prevents testing a binary that is not the planned release.
+  - statement: The Rule runs only after the native build succeeded.
+    rationale: It tests the built executable, so a failed build makes it meaningless.
+success_criteria:
+  - A deviation from the expected behavior fails.
+  - A missing executable or any other technical failure is an ERROR.
+out_of_scope:
+  - description: Behavior outside this scripted flow, such as the ranking of search results.
+limitations:
+  - Only the fixed scripted flow is exercised.
+placement: Local, because it tests this repository's own product.

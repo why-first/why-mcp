@@ -1,0 +1,6 @@
+id: REQ-0015
+name: Served Repositories Come From the Local Configuration
+area: serving
+description: >-
+  A repository is served when the local configuration names it and it has a why folder.
+rationale: Repositories can live anywhere on a machine without any change to them.

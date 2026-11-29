@@ -1,0 +1,6 @@
+id: REQ-0005
+name: Test Citations by Marker
+area: graph
+description: >-
+  A file counts as a test node only when it cites a requirement with the marker @verifies on a line, in any comment syntax, and only files matched by the tests patterns of the repository file, or by convention when it declares none, are read.
+rationale: The marker works in every language and tells a citation from a mention.

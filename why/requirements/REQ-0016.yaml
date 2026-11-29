@@ -1,0 +1,8 @@
+id: REQ-0016
+name: Local Configuration Lives Outside the Repository
+area: serving
+description: >-
+  The local configuration and the recorded data live in a directory of the user, by default ~/.why-mcp, and not in the repository of the server.
+rationale: Paths and recorded usage belong to one machine and must never end up in a commit.
+test_exemption: >-
+  A property of the start scripts, which a unit test cannot hold.

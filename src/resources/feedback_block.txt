@@ -1,0 +1,7 @@
+FEEDBACK (required, once per finished issue)
+Call feedback(issue, helpful, found_via_mcp, missed, comment, repo); issue is the GitHub issue number, e.g. "#59".
+This is an evaluation of the graph, not of your work: be honest and specific. helpful = yes/partly/no.
+found_via_mcp = IDs you would probably not have found without it. missed = IDs or topics that mattered but were
+not surfaced, and how you found them. comment = what was noisy, too large, missing or wrong. If you never used
+the graph, say so with helpful=no and why (also when the repository has no why/ yet).
+

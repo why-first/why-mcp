@@ -1,0 +1,6 @@
+id: REQ-0011
+name: Only Chosen Files Are Readable
+area: serving
+description: >-
+  The file reader serves files inside why/ and files that the repository file lists as documentation or tests, judged by where a path really leads, and never a file outside the repository.
+rationale: A reader of the graph must not be able to read anything the repository did not offer.

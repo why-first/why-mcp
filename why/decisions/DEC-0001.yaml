@@ -1,0 +1,8 @@
+id: DEC-0001
+name: One Native Executable per Platform
+context: >-
+  The server is started by several agent clients, from graphical applications as well as terminals, on machines where installing a runtime or running a container is unwelcome. The first version ran in a container to keep the host untouched, which made starting slow and failed when a client had a minimal PATH.
+decision: >-
+  The server is written in Rust and released as one native executable per platform with no runtime dependency: macOS and Linux, each for the popular processor architectures. Windows is not supported. It never writes to a served repository, which tests and a smoke test verify instead of a container mount.
+rationale: >-
+  Installation is a download, startup is immediate, a client needs only a path to a file, and the read-only guarantee is part of the tested behavior instead of the environment. A container image remains possible for those who want an extra layer.

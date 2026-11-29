@@ -1,0 +1,12 @@
+id = "native-smoke"
+version = "1.0"
+name = "Native smoke test"
+description = "The built executable passes its smoke test"
+enabled = true
+run_at = ["pre-push", "check"]
+depends_on = ["native-build"]
+
+[check]
+resource = "cargo"
+command = "python3 @rule/smoke.py"
+timeout_seconds = 120

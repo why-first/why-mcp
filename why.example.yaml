@@ -1,0 +1,17 @@
+# Copy to ~/.why-mcp/why.yaml (or $WHY_MCP_HOME/why.yaml) and list the repositories to serve.
+# The name is what the tools take as `repo` and what cross-repository references use (name:REQ-0001).
+# A repository is served when it has a why/ folder. Where its tests and documentation live comes from its own
+# why/repository.yaml; the defaults below only fill in what a repository leaves out.
+defaults: {}
+  # docs: [README.md, docs/**]   # glob patterns of Markdown to index when a repository declares no docs
+  # tests: [src/test/**]         # glob patterns of test files when a repository declares no tests
+
+# Usage log and feedback tool. Off by default; when on, both are written to ~/.why-mcp/data on this machine and
+# never sent anywhere. The web UI then shows the feedback at /feedback.
+telemetry: false
+
+repos:
+  my-service:
+    path: ~/src/my-service
+  my-library:
+    path: ~/src/my-library

@@ -1,0 +1,35 @@
+id: COMP-0004
+name: MCP Server
+purpose: Offers the tools to agents over standard input and output and starts the executable.
+scope:
+- Implements the protocol and registers the tools with their instructions.
+- Reads files that a repository offers.
+- Records usage and feedback when telemetry is on.
+out_of_scope:
+- description: Browsing in a browser.
+  owner: COMP-0005
+must_not:
+- Open a network port.
+- Write to any repository.
+files:
+- src/main.rs
+- src/lib.rs
+- src/mcp.rs
+- src/tools.rs
+- src/telemetry.rs
+- src/resources/tools.json
+- src/resources/feedback_tool.json
+- src/resources/instructions.txt
+- src/resources/feedback_block.txt
+depends_on:
+- COMP-0001
+- COMP-0002
+- COMP-0003
+- COMP-0005
+- COMP-0006
+requirements:
+- REQ-0001
+- REQ-0002
+- REQ-0011
+- REQ-0013
+- REQ-0019

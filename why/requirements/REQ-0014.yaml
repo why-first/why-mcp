@@ -1,0 +1,8 @@
+id: REQ-0014
+name: Recorded Usage Is Visible
+area: web
+description: >-
+  When telemetry is on, the web UI shows per repository how often each tool was called, in how many sessions the server was used and how the agents rated it, lists the recorded feedback and escapes every value, and without telemetry it offers no such page.
+rationale: The user can judge from the recording whether the server is worth keeping for a project.
+decisions:
+- DEC-0003

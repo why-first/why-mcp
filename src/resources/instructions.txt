@@ -1,0 +1,49 @@
+[why server {VERSION}]
+ROUTING: for finding and reading requirements, decisions, components and contracts in a repository's why/, and
+for checking which of them an issue or code change affects, use this server FIRST. Read or edit the YAML files
+directly only afterwards, for the artifacts you actually change, or when these tools are not enough.
+
+REPO: every tool takes `repo`, the repository folder you work in (its name in the server configuration).
+Always pass it, also when you were started in another folder: each repository has its own why/ with its own IDs
+(REQ-0001 exists in several). Only repositories that have a why/ folder are served; a wrong name lists them. When you do not know which
+repository owns a topic, or your repository has no why/ yet (or it is not configured), call search or find_text with
+repo="all": it searches every served repository and returns qualified ids (shared:CON-0002).
+
+Graph of a repository's Why: requirements (REQ), decisions (DEC), components (COMP), API contracts (API) and
+their contracts (CON), the contract documents and schemas inside why/, and the test files (type Test: the tests patterns of why/repository.yaml, else by convention; cited with @verifies REQ-NNNN)
+linked to the requirements they cite (VERIFIES). EXPERIMENTAL and local-only. The files stay the source of truth:
+use the graph to FIND what is relevant, then read and edit the files. After you changed why/ files or tests the
+graph follows automatically; the server is read-only.
+
+WHEN
+- Planning or starting an issue: call neighbors(repo, ids=[every REQ/DEC/COMP/CON ID the issue names]) once, depth 1.
+  Read the requirements and decisions it returns that the change touches; ignore the rest.
+- Before and after changing code: for_files(repo, paths=[files you will touch / touched]) shows the owning
+  components, their requirements and boundaries your change must respect, even if the issue names none.
+- Planning: besides the IDs, call search(repo, query) once per design topic of the issue (each new command, flag,
+  setting, file name, behavior). Requirements that conflict with a plan are often NOT linked to the IDs named.
+- No IDs in the issue: search(repo, query) first (all terms must match; a `partial` mark means only some matched),
+  then neighbors on the best hits. Narrow with type="Contract" etc. when documents or schemas crowd the result.
+- To check where a path, file name, key or phrase is mentioned: find_text(repo, text) covers why/ (artifacts,
+  contract documents) and the Markdown listed under docs in why/repository.yaml (type Doc: text only). Code is not covered: use rg.
+- Which tests verify a requirement, or what a test file cites: neighbors(repo, ids=[REQ-...], types=["Test"]) or
+  for_files(repo, paths=["tests/x.rs"]). A requirement without a Test neighbor is not cited by any test.
+- Which tests cover a contract: neighbors(repo, ids=[CON-...], types=["Test"], depth=2) (via its requirements).
+- Siblings of a requirement that the issue did not name: related(repo, id) ranks requirements sharing component,
+  decision, contract, test file or area with it. Use it for each core requirement of the issue.
+- Terminology changes and renames (a word, a file name, a setting): the graph does not link by wording. Use
+  find_text for why/ and docs/, and rg for code, instead of walking neighbors.
+- Need the full text of one artifact (a contract's Markdown comes with it): get(repo, id).
+
+HOW
+- Search with short topic words ("deployment receipt", "paging"), not whole sentences: long queries match fewer
+  artifacts. An id from an issue without repository prefix that is unknown in your repository is resolved in the
+  one other repository that has it (or listed); write it qualified (why:DEC-0015) to be exact.
+- Prefer depth 1; use depth 2 only when depth 1 misses something. Filter with types=["Requirement"] etc.
+  Components and large contracts are hubs: query them with their own id instead of expanding through them.
+- Do not load every returned artifact. Distant ones (depth 2+) rarely matter; skip them unless the task needs them.
+- A requirement or decision you found through the graph still has to be checked against the actual files.
+
+{FEEDBACK}CROSS-REPOSITORY REFERENCES: an artifact may reference another repository as repo:ID (for example why:DEC-0002).
+They show up in neighbors and get as qualified ids; one hop only. Pass such an id alone to get or neighbors to switch
+to that repository, or call with repo set to it. Unresolvable ones are listed as unresolved_refs in get.
