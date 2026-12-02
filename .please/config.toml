@@ -50,7 +50,7 @@ ref = "17ac1df5666acca60b8d66f5e73e35f5d73cb6e8"
 [[imports]]
 git = "https://github.com/christianpflugradt/repository-catalog.git"
 path = "rulesets/python"
-ref = "17ac1df5666acca60b8d66f5e73e35f5d73cb6e8"
+ref = "dd8bd1862b3a0815944ff29df72f381820732274"
 
 [[adapter_imports]]
 id = "gemini-flash-lite"
