@@ -16,6 +16,7 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
+# The smoke tests drive the built executable and report a verdict on the console.
 ".please/checks/*/smoke.py" = [
   "S101",  # An assertion is the verdict of the smoke test.
   "PT018", # Combined conditions state one verdict each.
@@ -24,10 +25,12 @@ ignore = [
   "S607",  # cargo is resolved from PATH on purpose.
   "BLE001", # A crash must exit with a technical error code, never with a FAIL verdict.
 ]
+# The runner is a command line check with its own exit codes.
 ".please/checks/python-tests/run.py" = [
   "T201",   # The error on stderr is the interface of the check.
   "BLE001", # A crash must exit with a technical error code, never with a FAIL verdict.
 ]
+# The release test runs the packager as a subprocess.
 ".github/scripts/test_release.py" = [
   "S603", # The test runs the packager with the current interpreter and controlled arguments.
 ]
