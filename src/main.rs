@@ -64,8 +64,7 @@ fn run(action: impl FnOnce(&mut Server) -> anyhow::Result<()>) -> ExitCode {
             why_mcp::config::config_path().display()
         );
     }
-    let mut server = Server::new(config);
-    match action(&mut server) {
+    match Server::new(config).and_then(|mut server| action(&mut server)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error:#}");

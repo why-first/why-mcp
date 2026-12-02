@@ -17,8 +17,7 @@ fn convert(yaml: &Yaml) -> Json {
         Yaml::Integer(i) => Json::Int(*i),
         Yaml::Real(text) => text
             .parse::<f64>()
-            .map(Json::Float)
-            .unwrap_or_else(|_| Json::str(text.clone())),
+            .map_or_else(|_| Json::str(text.clone()), Json::Float),
         Yaml::String(text) => Json::str(text.clone()),
         Yaml::Array(items) => Json::Arr(items.iter().map(convert).collect()),
         Yaml::Hash(map) => Json::Obj(map.iter().map(|(k, v)| (key_text(k), convert(v))).collect()),

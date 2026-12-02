@@ -16,22 +16,19 @@ const FEEDBACK_TOOL: &str = include_str!("resources/feedback_tool.json");
 const INSTRUCTIONS: &str = include_str!("resources/instructions.txt");
 const FEEDBACK_BLOCK: &str = include_str!("resources/feedback_block.txt");
 
+#[must_use]
 pub fn instructions(telemetry: bool) -> String {
     INSTRUCTIONS
         .replace("{VERSION}", VERSION)
         .replace("{FEEDBACK}", if telemetry { FEEDBACK_BLOCK } else { "" })
 }
 
-pub fn tools(telemetry: bool) -> Vec<Value> {
-    let mut tools: Vec<Value> =
-        serde_json::from_str(TOOLS).expect("the bundled tool list is valid JSON");
+pub fn tools(telemetry: bool) -> serde_json::Result<Vec<Value>> {
+    let mut tools: Vec<Value> = serde_json::from_str(TOOLS)?;
     if telemetry {
-        tools.extend(
-            serde_json::from_str::<Vec<Value>>(FEEDBACK_TOOL)
-                .expect("the bundled feedback tool is valid JSON"),
-        );
+        tools.extend(serde_json::from_str::<Vec<Value>>(FEEDBACK_TOOL)?);
     }
-    tools
+    Ok(tools)
 }
 
 fn error(id: &Value, code: i64, message: &str) -> Value {
@@ -64,7 +61,10 @@ pub fn handle(server: &mut Server, message: &Value) -> Option<Value> {
             })
         }
         "ping" => json!({}),
-        "tools/list" => json!({"tools": tools(server.telemetry.enabled)}),
+        "tools/list" => match tools(server.telemetry.enabled) {
+            Ok(tools) => json!({"tools": tools}),
+            Err(e) => return Some(error(id, -32603, &format!("internal error: {e}"))),
+        },
         "tools/call" => {
             let name = params
                 .get("name")
@@ -72,8 +72,7 @@ pub fn handle(server: &mut Server, message: &Value) -> Option<Value> {
                 .unwrap_or_default();
             let arguments = params
                 .get("arguments")
-                .map(Json::from_value)
-                .unwrap_or_else(Json::obj);
+                .map_or_else(Json::obj, Json::from_value);
             match server.call(name, &arguments) {
                 Ok(output) => {
                     json!({"content": [{"type": "text", "text": output.text()}], "isError": false})

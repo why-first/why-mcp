@@ -55,11 +55,13 @@ fn matches(tokens: &[Token], text: &[char]) -> bool {
 }
 
 /// Whether the whole of `text` (a path with forward slashes) matches the pattern.
+#[must_use]
 pub fn glob_match(pattern: &str, text: &str) -> bool {
     let text: Vec<char> = text.chars().collect();
     matches(&tokens(pattern), &text)
 }
 
+#[must_use]
 pub fn any_match(patterns: &[String], text: &str) -> bool {
     patterns.iter().any(|p| glob_match(p, text))
 }

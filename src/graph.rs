@@ -39,7 +39,7 @@ pub struct XOut {
 
 pub struct State {
     pub nodes: crate::ingest::Nodes,
-    /// path -> (title, text), only for find_text and search.
+    /// path -> (title, text), only for `find_text` and search.
     pub texts: Vec<(String, String, String)>,
     text_index: HashMap<String, usize>,
     pub adj: HashMap<String, Vec<Adj>>,
@@ -65,13 +65,18 @@ impl State {
         let mut adj: HashMap<String, Vec<Adj>> =
             nodes.iter().map(|n| (n.id.clone(), Vec::new())).collect();
         for ((a, b, rel), _) in &edges.items {
-            if adj.contains_key(a) && adj.contains_key(b) {
-                adj.get_mut(a).unwrap().push(Adj {
+            if !(adj.contains_key(a) && adj.contains_key(b)) {
+                continue;
+            }
+            if let Some(list) = adj.get_mut(a) {
+                list.push(Adj {
                     other: b.clone(),
                     rel: rel.clone(),
                     outgoing: true,
                 });
-                adj.get_mut(b).unwrap().push(Adj {
+            }
+            if let Some(list) = adj.get_mut(b) {
+                list.push(Adj {
                     other: a.clone(),
                     rel: rel.clone(),
                     outgoing: false,
@@ -134,6 +139,7 @@ pub struct Summary {
 }
 
 impl Summary {
+    #[must_use]
     pub fn of(n: &Node) -> Summary {
         Summary {
             id: n.id.clone(),
@@ -179,6 +185,7 @@ pub struct SeenMap {
 }
 
 impl SeenMap {
+    #[must_use]
     pub fn get(&self, id: &str) -> Option<&Seen> {
         self.index.get(id).map(|&i| &self.items[i].1)
     }
@@ -262,8 +269,8 @@ impl Graph {
         })
     }
 
-    pub fn empty() -> Graph {
-        Graph::new(BTreeMap::new()).expect("an empty graph can always be built")
+    pub fn empty() -> Result<Graph> {
+        Graph::new(BTreeMap::new())
     }
 
     pub fn repos(&self) -> Vec<String> {
@@ -407,8 +414,7 @@ fn hit(st: &State, id: &str, raw: f64, qualify: &str) -> Hit {
             .get(id)
             .and_then(|a| a.iter().find(|x| x.rel == "DOCUMENTED_BY" && !x.outgoing))
             .map(|x| x.other.clone());
-        if let Some(owner) = owner {
-            let c = st.nodes.get(&owner).expect("an adjacent artifact exists");
+        if let Some((owner, c)) = owner.and_then(|o| st.nodes.get(&o).map(|c| (o, c))) {
             let mut s = Summary::of(c);
             s.id = format!("{qualify}{owner}");
             s.name = format!(
@@ -428,7 +434,7 @@ fn hit(st: &State, id: &str, raw: f64, qualify: &str) -> Hit {
 }
 
 fn specificity(degree: usize) -> f64 {
-    1.0 / (2.0 + degree as f64).log2()
+    1.0 / (2.0 + f64::from(u32::try_from(degree).unwrap_or(u32::MAX))).log2()
 }
 
 /// A repository's graph for the queries of one request.
@@ -439,13 +445,14 @@ pub struct View<'a> {
     pub repo: &'a str,
 }
 
-impl<'a> View<'a> {
+impl View<'_> {
     pub fn degree(&self, id: &str) -> usize {
         self.st.adj.get(id).map_or(0, Vec::len)
     }
 
     /// Search with word stems; name and description hits weigh more than rationale or other fields and
     /// documents rank below artifacts. Returns (hits, partial).
+    #[must_use]
     pub fn search_ex(&self, query: &str, kind: &str, limit: usize) -> (Vec<Hit>, bool) {
         let terms = terms(query);
         if terms.is_empty() {
@@ -463,11 +470,13 @@ impl<'a> View<'a> {
         )
     }
 
+    #[must_use]
     pub fn search(&self, query: &str, kind: &str, limit: usize) -> Vec<Hit> {
         self.search_ex(query, kind, limit).0
     }
 
     /// Other repositories that hold an artifact with this id.
+    #[must_use]
     pub fn find_id(&self, id: &str) -> Vec<String> {
         self.g
             .states
@@ -479,6 +488,7 @@ impl<'a> View<'a> {
 
     /// Case-insensitive literal substring search over the complete text of every artifact and document,
     /// plus the listed documentation (type Doc, text only). Returns (total, hits).
+    #[must_use]
     pub fn find_text(&self, text: &str, limit: usize, context: usize) -> (usize, Vec<FoundText>) {
         let needle: Vec<char> = text.to_lowercase().chars().collect();
         let mut items: Vec<(String, String, String, &str)> = self
@@ -566,6 +576,7 @@ impl<'a> View<'a> {
         Some(out)
     }
 
+    #[must_use]
     pub fn content(&self, id: &str) -> Option<&str> {
         self.st.nodes.get(id).map(|n| n.text.as_str())
     }
@@ -576,6 +587,7 @@ impl<'a> View<'a> {
 
     /// Edges incident to the frontier ids. References into other repositories show up as qualified ids
     /// (repo:ID); they are not expanded further, query that repository for its own neighbors.
+    #[must_use]
     pub fn hop(&self, frontier: &[String]) -> Vec<Row> {
         let mut rows = Vec::new();
         for a in frontier {
@@ -630,6 +642,7 @@ impl<'a> View<'a> {
     }
 
     /// References from an artifact into repositories or artifacts that are not served.
+    #[must_use]
     pub fn unresolved(&self, id: &str) -> Vec<String> {
         self.st
             .xout
@@ -656,9 +669,10 @@ impl<'a> View<'a> {
 
     /// Shortest distance (and one parent edge) for every artifact within `depth` of ids.
     ///
-    /// With expand_hubs=false, artifacts with more than HUB_DEGREE relations are returned but not expanded
+    /// With `expand_hubs=false`, artifacts with more than `HUB_DEGREE` relations are returned but not expanded
     /// further, and when several start ids are given a hub among them only contributes its non-requirement
     /// neighbors (a note with the count goes to the second value).
+    #[must_use]
     pub fn bfs(&self, ids: &[String], depth: usize, expand_hubs: bool) -> (SeenMap, Vec<String>) {
         let mut seen = SeenMap::default();
         for id in ids {
@@ -707,7 +721,7 @@ impl<'a> View<'a> {
                 let score = rel_weight(&r.rel)
                     * specificity(self.degree(&r.from))
                     * specificity(self.degree(&r.s.id))
-                    * 0.5f64.powi(d as i32 - 1);
+                    * 0.5f64.powi(i32::try_from(d).unwrap_or(i32::MAX) - 1);
                 let via = (r.from.clone(), r.rel.clone(), r.outgoing);
                 if !seen.contains(&r.s.id) {
                     next.insert(r.s.id.clone());
@@ -728,8 +742,8 @@ impl<'a> View<'a> {
                         known.vias.push(via);
                     }
                     if rel_weight(&r.rel) > rel_weight(&known.rel) {
-                        known.via = r.from.clone();
-                        known.rel = r.rel.clone();
+                        known.via.clone_from(&r.from);
+                        known.rel.clone_from(&r.rel);
                         known.outgoing = r.outgoing;
                     }
                     known.score += score;
@@ -750,6 +764,7 @@ impl<'a> View<'a> {
 
     /// Components owning each path (with their requirements), requirements cited by test files among the
     /// paths, and the paths nobody owns.
+    #[must_use]
     pub fn for_files(&self, paths: &[String]) -> Ownership {
         let mut components: Vec<&Node> = self
             .st
@@ -788,7 +803,7 @@ impl<'a> View<'a> {
             .filter(|p| self.st.nodes.get(p).is_some_and(|n| n.kind == "Test"))
             .map(|p| {
                 (
-                    p.to_string(),
+                    (*p).clone(),
                     self.st.adj[p.as_str()]
                         .iter()
                         .filter(|a| a.rel == "VERIFIES" && a.outgoing)
@@ -825,6 +840,7 @@ impl<'a> View<'a> {
     }
 
     /// Artifact types with their counts, in the order the types first occur.
+    #[must_use]
     pub fn counts(&self) -> Vec<(String, usize)> {
         let mut out: Vec<(String, usize)> = Vec::new();
         for n in self.st.nodes.iter() {
@@ -850,6 +866,7 @@ impl<'a> View<'a> {
 
     /// Requirements most similar to a requirement: overlap in components, decisions, contracts, tests and area,
     /// each shared item weighted by how specific it is. `None` when the id is no requirement.
+    #[must_use]
     pub fn related(&self, id: &str, limit: usize) -> Option<Vec<Related>> {
         let base = self.st.nodes.get(id).filter(|n| n.kind == "Requirement")?;
         let facets = |rid: &str| -> BTreeMap<&'static str, BTreeSet<String>> {
@@ -916,6 +933,7 @@ impl<'a> View<'a> {
     }
 
     /// Files of the components that realize a requirement.
+    #[must_use]
     pub fn code_files(&self, requirement: &str) -> Vec<Component> {
         self.st
             .adj

@@ -1,6 +1,4 @@
-mod support;
-
-use support::{COMPONENT, DECISION, Fixture, MARK, edge};
+use crate::support::{COMPONENT, DECISION, Fixture, MARK, edge};
 
 fn kinds(f: &Fixture) -> Vec<(String, String)> {
     f.loaded()
@@ -56,7 +54,17 @@ fn qualified_references_leave_the_repository() {
             "MENTIONS".into()
         )
     );
-    assert!(loaded.edges.items.is_empty());
+    assert_eq!(
+        loaded.edges.items,
+        [] as [(
+            (
+                std::string::String,
+                std::string::String,
+                std::string::String
+            ),
+            std::collections::BTreeSet<std::string::String>
+        ); 0]
+    );
 }
 
 // @verifies REQ-0004
@@ -67,7 +75,18 @@ fn a_qualifier_naming_the_repository_itself_is_local() {
     f.requirement(2, "Other", "Related to demo:REQ-0001.", "");
     let loaded = f.loaded();
     assert!(edge(&loaded, "REQ-0002", "REQ-0001", "MENTIONS"));
-    assert!(loaded.xedges.items.is_empty());
+    assert_eq!(
+        loaded.xedges.items,
+        [] as [(
+            (
+                std::string::String,
+                std::string::String,
+                std::string::String,
+                std::string::String
+            ),
+            std::collections::BTreeSet<std::string::String>
+        ); 0]
+    );
 }
 
 // @verifies REQ-0004
@@ -217,7 +236,14 @@ fn only_listed_markdown_is_indexed_and_the_agent_files_never() {
 fn a_repository_without_docs_indexes_none() {
     let f = Fixture::new();
     f.write("README.md", "# Readme\n");
-    assert!(why_mcp::ingest::load_texts(&f.repo()).is_empty());
+    assert_eq!(
+        why_mcp::ingest::load_texts(&f.repo()),
+        [] as [(
+            std::string::String,
+            std::string::String,
+            std::string::String
+        ); 0]
+    );
 }
 
 // @verifies REQ-0012

@@ -1,5 +1,3 @@
-mod support;
-
 use std::fs;
 
 use why_mcp::graph::Graph;
@@ -21,7 +19,7 @@ fn usage_and_feedback_are_summed_up_per_repository_and_listed_escaped_newest_fir
     ];
     fs::write(dir.path().join("usage.jsonl"), usage.join("\n") + "\n").unwrap();
     fs::write(dir.path().join("feedback.jsonl"), entries.join("\n") + "\n").unwrap();
-    let html = feedback_page(&Graph::empty(), dir.path());
+    let html = feedback_page(&Graph::empty().unwrap(), dir.path());
     assert!(html.contains("4 calls and 2 feedback entries"));
     assert!(html.contains(
         "<td>a</td><td>3</td><td>2</td><td>get 1, search 2</td><td>1 yes, 0 partly, 0 no</td>"
@@ -39,7 +37,7 @@ fn usage_and_feedback_are_summed_up_per_repository_and_listed_escaped_newest_fir
 #[test]
 fn a_data_directory_without_records_shows_an_empty_page() {
     let dir = tempfile::tempdir().unwrap();
-    let html = feedback_page(&Graph::empty(), dir.path());
+    let html = feedback_page(&Graph::empty().unwrap(), dir.path());
     assert!(
         html.contains("0 calls and 0 feedback entries") && html.contains("Nothing recorded yet")
     );

@@ -50,6 +50,7 @@ pub fn home() -> PathBuf {
     }
 }
 
+#[must_use]
 pub fn config_path() -> PathBuf {
     match std::env::var_os("WHY_CONFIG") {
         Some(path) if !path.is_empty() => PathBuf::from(path),
@@ -127,6 +128,7 @@ impl Config {
     }
 
     /// The repositories that have a why/ folder, with their locations resolved.
+    #[must_use]
     pub fn repos(&self) -> Vec<Repo> {
         self.repos
             .iter()
@@ -157,6 +159,7 @@ impl Config {
             .collect()
     }
 
+    #[must_use]
     pub fn is_configured(&self, name: &str) -> bool {
         self.repos.iter().any(|(n, _)| n == name)
     }

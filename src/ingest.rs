@@ -63,19 +63,20 @@ pub struct Nodes {
 
 impl Nodes {
     pub fn insert(&mut self, node: Node) {
-        match self.index.get(&node.id) {
-            Some(&i) => self.list[i] = node,
-            None => {
-                self.index.insert(node.id.clone(), self.list.len());
-                self.list.push(node);
-            }
+        if let Some(&i) = self.index.get(&node.id) {
+            self.list[i] = node;
+        } else {
+            self.index.insert(node.id.clone(), self.list.len());
+            self.list.push(node);
         }
     }
 
+    #[must_use]
     pub fn get(&self, id: &str) -> Option<&Node> {
         self.index.get(id).map(|&i| &self.list[i])
     }
 
+    #[must_use]
     pub fn contains(&self, id: &str) -> bool {
         self.index.contains_key(id)
     }
@@ -84,10 +85,12 @@ impl Nodes {
         self.list.iter()
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.list.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.list.is_empty()
     }
@@ -102,24 +105,20 @@ pub struct EdgeMap<K: std::hash::Hash + Eq + Clone> {
 
 impl<K: std::hash::Hash + Eq + Clone> EdgeMap<K> {
     pub fn add(&mut self, key: K, field: &str) {
-        match self.index.get(&key) {
-            Some(&i) => {
-                self.items[i].1.insert(field.to_string());
-            }
-            None => {
-                self.index.insert(key.clone(), self.items.len());
-                self.items.push((key, BTreeSet::from([field.to_string()])));
-            }
+        if let Some(&i) = self.index.get(&key) {
+            self.items[i].1.insert(field.to_string());
+        } else {
+            self.index.insert(key.clone(), self.items.len());
+            self.items.push((key, BTreeSet::from([field.to_string()])));
         }
     }
 
     pub fn set(&mut self, key: K, fields: BTreeSet<String>) {
-        match self.index.get(&key) {
-            Some(&i) => self.items[i].1 = fields,
-            None => {
-                self.index.insert(key.clone(), self.items.len());
-                self.items.push((key, fields));
-            }
+        if let Some(&i) = self.index.get(&key) {
+            self.items[i].1 = fields;
+        } else {
+            self.index.insert(key.clone(), self.items.len());
+            self.items.push((key, fields));
         }
     }
 
@@ -179,6 +178,7 @@ fn id_at(chars: &[char], i: usize) -> Option<usize> {
 }
 
 /// Every artifact ID in a text, with the repository qualifier (`repo:ID`) when it has one.
+#[must_use]
 pub fn scan_refs(text: &str) -> Vec<RefMatch> {
     let chars: Vec<char> = text.chars().collect();
     let mut out: Vec<RefMatch> = Vec::new();
@@ -221,12 +221,13 @@ pub fn scan_refs(text: &str) -> Vec<RefMatch> {
 }
 
 /// (repository qualifier or None, ID) for every ID in a text, without those that are part of a path or URL.
+#[must_use]
 pub fn find_refs(text: &str) -> Vec<(Option<String>, String)> {
     let chars: Vec<char> = text.chars().collect();
     scan_refs(text)
         .into_iter()
         .filter(|m| {
-            !(m.id_start > 0 && chars[m.id_start - 1] == '/')
+            (m.id_start == 0 || chars[m.id_start - 1] != '/')
                 && !chars[m.id_end..]
                     .iter()
                     .take(5)
@@ -238,6 +239,7 @@ pub fn find_refs(text: &str) -> Vec<(Option<String>, String)> {
 }
 
 /// Whether a whole text is one (qualified) ID.
+#[must_use]
 pub fn is_qref(text: &str) -> bool {
     let n = text.chars().count();
     scan_refs(text)
@@ -304,6 +306,7 @@ fn posix(path: &Path) -> String {
 
 /// Every file below the repository root in the order a directory walk visits them: the files of a directory
 /// first, then its subdirectories. Pruned and (unless listed) hidden directories are skipped.
+#[must_use]
 pub fn walk(repo: &Repo) -> Vec<PathBuf> {
     fn visit(dir: &Path, repo: &Repo, out: &mut Vec<PathBuf>) {
         let Ok(entries) = fs::read_dir(dir) else {
@@ -345,6 +348,7 @@ fn relative(repo: &Repo, path: &Path) -> String {
 
 /// A test file: matches the declared patterns, else the conventions (a test directory or a test file name).
 /// Whether it counts is decided by citing a requirement.
+#[must_use]
 pub fn is_test(rel: &str, repo: &Repo) -> bool {
     if !repo.tests.is_empty() {
         return any_match(&repo.tests, rel);
@@ -367,6 +371,7 @@ pub fn is_test(rel: &str, repo: &Repo) -> bool {
 }
 
 /// Markdown listed under docs; the files agents get preloaded are never indexed.
+#[must_use]
 pub fn is_text(rel: &str, repo: &Repo) -> bool {
     if suffix(rel.rsplit('/').next().unwrap_or(rel)) != ".md"
         || (SKIP_ROOT_MD.contains(&rel) && !rel.contains('/'))
@@ -376,6 +381,7 @@ pub fn is_text(rel: &str, repo: &Repo) -> bool {
     any_match(&repo.docs, rel)
 }
 
+#[must_use]
 pub fn is_why(rel: &str) -> bool {
     rel.split('/').next() == Some("why")
         && matches!(
@@ -385,6 +391,7 @@ pub fn is_why(rel: &str) -> bool {
 }
 
 /// Every file the graph is built from.
+#[must_use]
 pub fn source_files(repo: &Repo) -> Vec<PathBuf> {
     walk(repo)
         .into_iter()
@@ -399,11 +406,11 @@ fn title_of(content: &str, fallback: &str) -> String {
     content
         .lines()
         .find_map(|l| l.strip_prefix("# "))
-        .map(|t| t.trim().to_string())
-        .unwrap_or_else(|| fallback.to_string())
+        .map_or_else(|| fallback.to_string(), |t| t.trim().to_string())
 }
 
-/// path -> (title, text) of the documentation that find_text covers besides the graph.
+/// path -> (title, text) of the documentation that `find_text` covers besides the graph.
+#[must_use]
 pub fn load_texts(repo: &Repo) -> Vec<(String, String, String)> {
     let mut out = Vec::new();
     for path in walk(repo) {
@@ -418,29 +425,30 @@ pub fn load_texts(repo: &Repo) -> Vec<(String, String, String)> {
     out
 }
 
-fn files_below(root: &Path, extensions: &[&str]) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    fn visit(dir: &Path, extensions: &[&str], out: &mut Vec<PathBuf>) {
-        let Ok(entries) = fs::read_dir(dir) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            match entry.file_type() {
-                Ok(kind) if kind.is_dir() => visit(&path, extensions, out),
-                Ok(_) if path.is_file() => {
-                    let name = path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    if extensions.contains(&suffix(&name)) {
-                        out.push(path);
-                    }
+fn visit(dir: &Path, extensions: &[&str], out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        match entry.file_type() {
+            Ok(kind) if kind.is_dir() => visit(&path, extensions, out),
+            Ok(_) if path.is_file() => {
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                if extensions.contains(&suffix(&name)) {
+                    out.push(path);
                 }
-                _ => {}
             }
+            _ => {}
         }
     }
+}
+
+fn files_below(root: &Path, extensions: &[&str]) -> Vec<PathBuf> {
+    let mut out = Vec::new();
     visit(root, extensions, &mut out);
     out.sort_by_key(|p| {
         p.components()
@@ -512,6 +520,7 @@ fn link_targets(content: &str) -> Vec<String> {
 }
 
 /// The requirement IDs a line cites with `@verifies`, in order.
+#[must_use]
 pub fn cited_ids(line: &str) -> Vec<String> {
     let chars: Vec<char> = line.chars().collect();
     let marker: Vec<char> = "@verifies".chars().collect();
@@ -565,92 +574,87 @@ fn blank_node(id: &str, kind: &str, name: &str, path: &str) -> Node {
     }
 }
 
-/// Reads why/, the test files and the documentation of one repository.
-pub fn load(repo: &Repo) -> Result<Loaded> {
-    let root = &repo.root;
-    let own = repo.name.as_str();
-    let mut loaded = Loaded::default();
-
-    fn add_edge(
-        loaded: &mut Loaded,
-        own: &str,
-        src: &str,
-        qualifier: Option<String>,
-        tid: &str,
-        rel: &str,
-        field: &str,
-    ) {
-        match qualifier {
-            Some(q) if q != own => loaded
-                .xedges
-                .add((src.into(), q, tid.into(), rel.into()), field),
-            _ if tid != src => loaded
-                .edges
-                .add((src.into(), tid.into(), rel.into()), field),
-            _ => {}
-        }
+fn add_edge(
+    loaded: &mut Loaded,
+    own: &str,
+    src: &str,
+    qualifier: Option<String>,
+    tid: &str,
+    rel: &str,
+    field: &str,
+) {
+    match qualifier {
+        Some(q) if q != own => loaded
+            .xedges
+            .add((src.into(), q, tid.into(), rel.into()), field),
+        _ if tid != src => loaded
+            .edges
+            .add((src.into(), tid.into(), rel.into()), field),
+        _ => {}
     }
+}
 
-    fn add_edges(loaded: &mut Loaded, own: &str, src: &str, prefix: &str, doc: &Json) {
-        if let Json::Obj(pairs) = doc {
-            for (key, value) in pairs {
-                let rel = structured(prefix, key);
-                for text in all_texts(value) {
-                    for (qualifier, tid) in find_refs(&text) {
-                        add_edge(loaded, own, src, qualifier, &tid, rel, key);
-                    }
+fn add_edges(loaded: &mut Loaded, own: &str, src: &str, prefix: &str, doc: &Json) {
+    if let Json::Obj(pairs) = doc {
+        for (key, value) in pairs {
+            let rel = structured(prefix, key);
+            for text in all_texts(value) {
+                for (qualifier, tid) in find_refs(&text) {
+                    add_edge(loaded, own, src, qualifier, &tid, rel, key);
                 }
             }
         }
     }
+}
 
-    fn add_node(
-        loaded: &mut Loaded,
-        doc: &Json,
-        path: &str,
-        extra: (Option<String>, Option<String>),
-    ) -> Option<String> {
-        let id = doc.get("id")?.as_str()?.to_string();
-        let prefix = id.split('-').next().unwrap_or_default().to_string();
-        let (main, why, rest) = split_text(doc);
-        let mut strings = Vec::new();
-        texts(doc, &mut strings);
-        let files = doc.get("files").and_then(Json::as_list).map(|items| {
-            items
-                .iter()
-                .map(|f| {
-                    f.as_str()
-                        .map(str::to_string)
-                        .unwrap_or_else(|| f.compact())
-                })
-                .collect()
-        });
-        loaded.nodes.insert(Node {
-            id,
-            kind: kind_of(&prefix),
-            name: doc
-                .get("name")
-                .and_then(Json::as_str)
-                .unwrap_or_default()
-                .to_string(),
-            area: doc
-                .get("area")
-                .and_then(Json::as_str)
-                .unwrap_or_default()
-                .to_string(),
-            path: path.to_string(),
-            doc: Some(doc.clone()),
-            text: strings.join(" "),
-            f_main: main,
-            f_why: why,
-            f_rest: rest,
-            files,
-            document_path: extra.0,
-            schema_path: extra.1,
-        });
-        Some(prefix)
-    }
+/// Add the node of one document; returns the prefix of its ID.
+fn add_node(
+    loaded: &mut Loaded,
+    doc: &Json,
+    path: &str,
+    extra: (Option<String>, Option<String>),
+) -> Option<String> {
+    let id = doc.get("id")?.as_str()?.to_string();
+    let prefix = id.split('-').next().unwrap_or_default().to_string();
+    let (main, why, rest) = split_text(doc);
+    let mut strings = Vec::new();
+    texts(doc, &mut strings);
+    let files = doc.get("files").and_then(Json::as_list).map(|items| {
+        items
+            .iter()
+            .map(|f| f.as_str().map_or_else(|| f.compact(), str::to_string))
+            .collect()
+    });
+    loaded.nodes.insert(Node {
+        id,
+        kind: kind_of(&prefix),
+        name: doc
+            .get("name")
+            .and_then(Json::as_str)
+            .unwrap_or_default()
+            .to_string(),
+        area: doc
+            .get("area")
+            .and_then(Json::as_str)
+            .unwrap_or_default()
+            .to_string(),
+        path: path.to_string(),
+        doc: Some(doc.clone()),
+        text: strings.join(" "),
+        f_main: main,
+        f_why: why,
+        f_rest: rest,
+        files,
+        document_path: extra.0,
+        schema_path: extra.1,
+    });
+    Some(prefix)
+}
 
+/// Reads the artifacts in why/ into nodes and edges.
+fn load_artifacts(repo: &Repo, loaded: &mut Loaded) -> Result<()> {
+    let root = &repo.root;
+    let own = repo.name.as_str();
     for file in files_below(&root.join("why"), &[".yaml"]) {
         let rel_path = relative(repo, &file);
         let text = fs::read_to_string(&file).with_context(|| format!("cannot read {rel_path}"))?;
@@ -669,11 +673,11 @@ pub fn load(repo: &Repo) -> Result<Loaded> {
                     .filter(|(k, _)| k != "contracts")
                     .collect(),
             );
-            let Some(prefix) = add_node(&mut loaded, &head, &rel_path, (None, None)) else {
+            let Some(prefix) = add_node(loaded, &head, &rel_path, (None, None)) else {
                 continue;
             };
-            add_edges(&mut loaded, own, &id, &prefix, &head);
-            let base = rel_path.rsplit_once('/').map(|(dir, _)| dir).unwrap_or("");
+            add_edges(loaded, own, &id, &prefix, &head);
+            let base = rel_path.rsplit_once('/').map_or("", |(dir, _)| dir);
             for contract in doc
                 .get("contracts")
                 .and_then(Json::as_list)
@@ -703,9 +707,9 @@ pub fn load(repo: &Repo) -> Result<Loaded> {
                             .edges
                             .add((cid.clone(), joined.clone(), "DOCUMENTED_BY".into()), key);
                         if key == "document" {
-                            document_path = Some(joined)
+                            document_path = Some(joined);
                         } else {
-                            schema_path = Some(joined)
+                            schema_path = Some(joined);
                         }
                     }
                 }
@@ -725,22 +729,23 @@ pub fn load(repo: &Repo) -> Result<Loaded> {
                         .edges
                         .add((cid.clone(), joined, "DOCUMENTED_BY".into()), "resources");
                 }
-                add_node(
-                    &mut loaded,
-                    &contract,
-                    &rel_path,
-                    (document_path, schema_path),
-                );
+                add_node(loaded, &contract, &rel_path, (document_path, schema_path));
                 loaded
                     .edges
                     .add((id.clone(), cid.clone(), "CONTAINS".into()), "contracts");
-                add_edges(&mut loaded, own, &cid, "CON", &contract);
+                add_edges(loaded, own, &cid, "CON", &contract);
             }
-        } else if let Some(prefix) = add_node(&mut loaded, &doc, &rel_path, (None, None)) {
-            add_edges(&mut loaded, own, &id, &prefix, &doc);
+        } else if let Some(prefix) = add_node(loaded, &doc, &rel_path, (None, None)) {
+            add_edges(loaded, own, &id, &prefix, &doc);
         }
     }
+    Ok(())
+}
 
+/// Reads the documents in why/ and the references and links they contain.
+fn load_documents(repo: &Repo, loaded: &mut Loaded) {
+    let root = &repo.root;
+    let own = repo.name.as_str();
     let documents = files_below(&root.join("why"), &[".md", ".json"]);
     let mut contents: Vec<(String, PathBuf, String)> = Vec::new();
     for path in &documents {
@@ -750,8 +755,8 @@ pub fn load(repo: &Repo) -> Result<Loaded> {
         };
         let name = rel.rsplit('/').next().unwrap_or(&rel).to_string();
         let mut node = blank_node(&rel, "Document", &title_of(&content, &name), &rel);
-        node.text = content.clone();
-        node.f_main = content.clone();
+        node.text.clone_from(&content);
+        node.f_main.clone_from(&content);
         loaded.nodes.insert(node);
         contents.push((rel, path.clone(), content));
     }
@@ -759,15 +764,7 @@ pub fn load(repo: &Repo) -> Result<Loaded> {
         let mut seen = std::collections::HashSet::new();
         for (qualifier, tid) in find_refs(content) {
             if seen.insert((qualifier.clone(), tid.clone())) {
-                add_edge(
-                    &mut loaded,
-                    own,
-                    rel,
-                    qualifier,
-                    &tid,
-                    "MENTIONS",
-                    "content",
-                );
+                add_edge(loaded, own, rel, qualifier, &tid, "MENTIONS", "content");
             }
         }
         if suffix(rel) == ".md" {
@@ -790,7 +787,10 @@ pub fn load(repo: &Repo) -> Result<Loaded> {
             }
         }
     }
+}
 
+/// Reads the test files that cite requirements.
+fn load_tests(repo: &Repo, loaded: &mut Loaded) {
     for path in walk(repo) {
         let rel = relative(repo, &path);
         if !is_test(&rel, repo) {
@@ -822,6 +822,14 @@ pub fn load(repo: &Repo) -> Result<Loaded> {
                 .set((rel.clone(), id, "VERIFIES".into()), places);
         }
     }
+}
+
+/// Reads why/, the test files and the documentation of one repository.
+pub fn load(repo: &Repo) -> Result<Loaded> {
+    let mut loaded = Loaded::default();
+    load_artifacts(repo, &mut loaded)?;
+    load_documents(repo, &mut loaded);
+    load_tests(repo, &mut loaded);
 
     let nodes = &loaded.nodes;
     let mut missing = Vec::new();
@@ -834,7 +842,9 @@ pub fn load(repo: &Repo) -> Result<Loaded> {
         }
         found
     });
-    missing.iter().for_each(|m| log(m));
+    for m in &missing {
+        log(m);
+    }
     Ok(loaded)
 }
 
@@ -861,8 +871,20 @@ mod tests {
             find_refs("see why/decisions/DEC-0008.yaml and DEC-0002"),
             vec![(None, "DEC-0002".into())]
         );
-        assert!(find_refs("https://example.org/x/DEC-0009.yaml").is_empty());
-        assert!(find_refs("REQ-00012 and XREQ-0001").is_empty());
+        assert_eq!(
+            find_refs("https://example.org/x/DEC-0009.yaml"),
+            [] as [(
+                std::option::Option<std::string::String>,
+                std::string::String
+            ); 0]
+        );
+        assert_eq!(
+            find_refs("REQ-00012 and XREQ-0001"),
+            [] as [(
+                std::option::Option<std::string::String>,
+                std::string::String
+            ); 0]
+        );
     }
 
     #[test]
@@ -897,8 +919,14 @@ mod tests {
             cited_ids("-- @verifies REQ-0003 REQ-0004 trailing"),
             ["REQ-0003", "REQ-0004"]
         );
-        assert!(cited_ids("# REQ-0001 is only mentioned").is_empty());
-        assert!(cited_ids("@verifiesREQ-0001").is_empty());
+        assert_eq!(
+            cited_ids("# REQ-0001 is only mentioned"),
+            [] as [std::string::String; 0]
+        );
+        assert_eq!(
+            cited_ids("@verifiesREQ-0001"),
+            [] as [std::string::String; 0]
+        );
     }
 
     #[test]

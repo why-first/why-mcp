@@ -1,7 +1,6 @@
 //! Small repositories on disk for the tests.
 
-#![allow(dead_code)]
-
+use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
 
@@ -48,9 +47,9 @@ impl Fixture {
             "repository:\n  alias: demo\n  source: github:example-org/demo\nlinked: []\n",
         );
         for (key, patterns) in lists {
-            body += &format!("{key}:\n");
+            let _ = writeln!(body, "{key}:");
             for p in *patterns {
-                body += &format!("- '{p}'\n");
+                let _ = writeln!(body, "- '{p}'");
             }
         }
         self.write("why/repository.yaml", &body);
@@ -78,7 +77,7 @@ impl Fixture {
     }
 
     pub fn server(&self) -> Server {
-        let mut server = Server::new(Config::parse(&self.config_text()).unwrap());
+        let mut server = Server::new(Config::parse(&self.config_text()).unwrap()).unwrap();
         server.ensure_fresh().unwrap();
         server
     }

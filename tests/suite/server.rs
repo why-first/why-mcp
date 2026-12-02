@@ -1,8 +1,6 @@
-mod support;
-
 use std::fs;
 
-use support::{DECISION, Fixture};
+use crate::support::{DECISION, Fixture};
 use why_mcp::json::Json;
 use why_mcp::tools::Server;
 
@@ -13,8 +11,7 @@ fn call(server: &mut Server, tool: &str, arguments: &[(&str, Json)]) -> String {
     }
     server
         .call(tool, &args)
-        .map(|o| o.text())
-        .unwrap_or_else(|e| format!("error: {e}"))
+        .map_or_else(|e| format!("error: {e}"), |o| o.text())
 }
 
 fn served() -> (Fixture, Server) {
@@ -151,23 +148,24 @@ fn a_session_never_changes_the_served_repository() {
     assert_eq!(tree(&f.root), before);
 }
 
-fn tree(root: &std::path::Path) -> Vec<(String, Vec<u8>)> {
-    let mut out = Vec::new();
-    fn visit(base: &std::path::Path, dir: &std::path::Path, out: &mut Vec<(String, Vec<u8>)>) {
-        let mut entries: Vec<_> = fs::read_dir(dir).unwrap().flatten().collect();
-        entries.sort_by_key(|e| e.path());
-        for e in entries {
-            let path = e.path();
-            if path.is_dir() {
-                visit(base, &path, out);
-            } else {
-                out.push((
-                    path.strip_prefix(base).unwrap().display().to_string(),
-                    fs::read(&path).unwrap(),
-                ));
-            }
+fn visit(base: &std::path::Path, dir: &std::path::Path, out: &mut Vec<(String, Vec<u8>)>) {
+    let mut entries: Vec<_> = fs::read_dir(dir).unwrap().flatten().collect();
+    entries.sort_by_key(std::fs::DirEntry::path);
+    for e in entries {
+        let path = e.path();
+        if path.is_dir() {
+            visit(base, &path, out);
+        } else {
+            out.push((
+                path.strip_prefix(base).unwrap().display().to_string(),
+                fs::read(&path).unwrap(),
+            ));
         }
     }
+}
+
+fn tree(root: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+    let mut out = Vec::new();
     visit(root, root, &mut out);
     out
 }
@@ -186,11 +184,13 @@ fn the_feedback_tool_exists_only_when_telemetry_is_on() {
         .contains("unknown tool")
     );
     let names: Vec<String> = why_mcp::mcp::tools(false)
+        .unwrap()
         .iter()
         .filter_map(|t| t["name"].as_str().map(str::to_string))
         .collect();
     assert!(!names.contains(&"feedback".to_string()));
     let on: Vec<String> = why_mcp::mcp::tools(true)
+        .unwrap()
         .iter()
         .filter_map(|t| t["name"].as_str().map(str::to_string))
         .collect();
@@ -219,7 +219,7 @@ fn an_unknown_repository_lists_the_served_ones_and_a_configured_one_without_why_
         f.config_text(),
         f.dir.path().join("bare").display()
     );
-    let mut other = Server::new(why_mcp::config::Config::parse(&text).unwrap());
+    let mut other = Server::new(why_mcp::config::Config::parse(&text).unwrap()).unwrap();
     other.ensure_fresh().unwrap();
     assert!(
         call(

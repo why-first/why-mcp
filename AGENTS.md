@@ -3,7 +3,7 @@
 ## Why and changes
 
 - `why/` is the source of truth for what the server does and why. Read `why/README.md` and the requirements, decisions and components that a change touches before you implement it, and update them in the same change as the code, the tests and the README. The structure follows the [Why specification](https://github.com/why-first/why).
-- Every active requirement is cited by a test with `@verifies REQ-NNNN` or carries a `test_exemption`. Tests that need the marker in a fixture assemble it from `MARK` in `tests/support/mod.rs`.
+- Every active requirement is cited by a test with `@verifies REQ-NNNN` or carries a `test_exemption`. Tests that need the marker in a fixture assemble it from `MARK` in `tests/suite/support/mod.rs`.
 - Write a decision only for a significant choice with a real alternative, and ask the owner first.
 - Changing a tool, its arguments or what it returns updates its entry in `src/resources/tools.json`, the instructions in `src/resources/instructions.txt` and the tool table in the README together.
 

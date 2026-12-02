@@ -1,5 +1,6 @@
 //! A small read-only web UI for browsing the Why graph of the served repositories on the local machine.
 
+use std::fmt::Write as _;
 use std::fs;
 
 use anyhow::Result;
@@ -69,6 +70,7 @@ fn relation_label(rel: &str, outgoing: bool) -> String {
     (if outgoing { out } else { incoming }).to_string()
 }
 
+#[must_use]
 pub fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -91,7 +93,7 @@ fn quote(text: &str) -> String {
         if b.is_ascii_alphanumeric() || b"_.-~/".contains(&b) {
             out.push(b as char);
         } else {
-            out.push_str(&format!("%{b:02X}"));
+            let _ = write!(out, "%{b:02X}");
         }
     }
     out
@@ -110,21 +112,18 @@ fn unquote(text: &str) -> String {
                     .and_then(|h| u8::from_str_radix(h, 16).ok())
             })
             .flatten();
-        match escaped {
-            Some(value) => {
-                out.push(value);
-                i += 3;
-            }
-            None => {
-                out.push(if bytes[i] == b'+' { b' ' } else { bytes[i] });
-                i += 1;
-            }
+        if let Some(value) = escaped {
+            out.push(value);
+            i += 3;
+        } else {
+            out.push(if bytes[i] == b'+' { b' ' } else { bytes[i] });
+            i += 1;
         }
     }
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Python's str() of a scalar, as the page shows values.
+/// Python's `str()` of a scalar, as the page shows values.
 fn py_str(value: &Json) -> String {
     match value {
         Json::Null => "None".into(),
@@ -159,7 +158,7 @@ impl Page<'_> {
                 .or(self.repo)
                 .unwrap_or_default();
             let shown: String = chars[m.start..m.end].iter().collect();
-            out.push_str(&format!("<a href=\"/r/{repo}/doc/{}\">{shown}</a>", m.id));
+            let _ = write!(out, "<a href=\"/r/{repo}/doc/{}\">{shown}</a>", m.id);
             pos = m.end;
         }
         out.push_str(&escape(&chars[pos..].iter().collect::<String>()));
@@ -225,11 +224,10 @@ impl Page<'_> {
             Json::Str(s) => s
                 .split("\n\n")
                 .map(|p| format!("<p>{}</p>", self.linkify(p)))
-                .collect(),
-            v if Self::is_ids(v) => {
-                let links: Vec<String> = v
-                    .as_list()
-                    .unwrap()
+                .collect::<Vec<String>>()
+                .concat(),
+            Json::Arr(items) if Self::is_ids(value) => {
+                let links: Vec<String> = items
                     .iter()
                     .map(|i| self.linkify(i.as_str().unwrap_or_default()))
                     .collect();
@@ -244,13 +242,15 @@ impl Page<'_> {
                             "<li>{}</li>",
                             self.linkify(i.as_str().unwrap_or_default())
                         ))
-                        .collect::<String>()
+                        .collect::<Vec<String>>()
+                        .concat()
                 )
             }
             Json::Arr(items) => items
                 .iter()
                 .map(|i| format!("<div class=\"item\">{}</div>", self.render_item(i)))
-                .collect(),
+                .collect::<Vec<String>>()
+                .concat(),
             Json::Obj(_) => format!("<div class=\"item\">{}</div>", self.render_item(value)),
             other => format!("<p>{}</p>", escape(&py_str(other))),
         }
@@ -267,7 +267,7 @@ impl Page<'_> {
             .or_else(|| item.get("name").and_then(truthy))
             .unwrap_or_default();
         let first_value = Json::Str(first.clone());
-        let rest: String = pairs
+        let rest: Vec<String> = pairs
             .iter()
             .filter(|(_, v)| *v != first_value)
             .map(|(k, v)| {
@@ -286,7 +286,7 @@ impl Page<'_> {
             String::new()
         } else {
             format!("<p>{}</p>", self.linkify(&first))
-        }) + &rest
+        }) + &rest.concat()
     }
 }
 
@@ -302,15 +302,18 @@ fn repos_page(graph: &Graph, telemetry: bool) -> String {
     let page = Page { graph, repo: None };
     let mut body = String::from("<h1>Why</h1>");
     for name in graph.repos() {
-        let view = graph.view(&name).expect("listed");
+        let Some(view) = graph.view(&name) else {
+            continue;
+        };
         let mut counts = view.counts();
         by_count(&mut counts);
         let summary: Vec<String> = counts.iter().map(|(t, n)| format!("{n} {t}")).collect();
-        body.push_str(&format!(
+        let _ = write!(
+            body,
             "<p><a href=\"/r/{0}/\">{0}</a> <span class=\"sub\">{1}</span></p>",
             escape(&name),
             escape(&summary.join(", "))
-        ));
+        );
     }
     if telemetry {
         body.push_str("<p><a href=\"/feedback\">Recorded usage and feedback</a></p>");
@@ -364,7 +367,7 @@ pub fn feedback_page(graph: &Graph, dir: &std::path::Path) -> String {
         };
         tallies.entry(field(x, "repo")).or_default().ratings[slot] += 1;
     }
-    let overview: String = tallies
+    let overview: Vec<String> = tallies
         .iter()
         .map(|(repo, t)| {
             let tools: Vec<String> = t.calls.iter().map(|(tool, n)| format!("{tool} {n}")).collect();
@@ -384,10 +387,11 @@ pub fn feedback_page(graph: &Graph, dir: &std::path::Path) -> String {
         "<p class=\"sub\">Nothing recorded yet.</p>".to_string()
     } else {
         format!(
-            "<table><tr><th>Repository</th><th>Calls</th><th>Sessions</th><th>Tools</th><th>Agent feedback</th></tr>{overview}</table>"
+            "<table><tr><th>Repository</th><th>Calls</th><th>Sessions</th><th>Tools</th><th>Agent feedback</th></tr>{}</table>",
+            overview.concat()
         )
     };
-    let rows: String = entries
+    let rows: Vec<String> = entries
         .iter()
         .rev()
         .map(|x| {
@@ -409,8 +413,9 @@ pub fn feedback_page(graph: &Graph, dir: &std::path::Path) -> String {
         entries.len()
     );
     let body = format!(
-        "<h1>Usage and feedback</h1><p class='sub'>{}. Stored locally, never sent anywhere.</p>{table}<h2>Feedback</h2>{rows}",
-        escape(&summary)
+        "<h1>Usage and feedback</h1><p class='sub'>{}. Stored locally, never sent anywhere.</p>{table}<h2>Feedback</h2>{}",
+        escape(&summary),
+        rows.concat()
     );
     Page { graph, repo: None }.page("Usage and feedback", &body)
 }
@@ -572,7 +577,7 @@ fn search_page(page: &Page, view: &View, query: &str) -> String {
     } else {
         view.search(query, "", 40)
     };
-    let items: String = rows
+    let items: Vec<String> = rows
         .iter()
         .map(|r| {
             format!(
@@ -583,7 +588,15 @@ fn search_page(page: &Page, view: &View, query: &str) -> String {
             )
         })
         .collect();
-    page.page("Search", &format!("<h1>Search</h1><p class=\"sub\">\u{201c}{}\u{201d} \u{2014} {} hits</p><ul>{items}</ul>", escape(query), rows.len()))
+    page.page(
+        "Search",
+        &format!(
+            "<h1>Search</h1><p class=\"sub\">\u{201c}{}\u{201d} \u{2014} {} hits</p><ul>{}</ul>",
+            escape(query),
+            rows.len(),
+            items.concat()
+        ),
+    )
 }
 
 fn query_value(query: &str, key: &str) -> Option<String> {
@@ -594,12 +607,16 @@ fn query_value(query: &str, key: &str) -> Option<String> {
     })
 }
 
+fn header(name: &str, value: &str) -> Option<Header> {
+    Header::from_bytes(name, value).ok()
+}
+
 fn respond(request: Request, code: u16, body: String, headers: Vec<Header>) {
     let mut response = Response::from_string(body).with_status_code(StatusCode(code));
-    response.add_header(
-        Header::from_bytes("Content-Type", "text/html; charset=utf-8").expect("a valid header"),
-    );
-    for h in headers {
+    for h in header("Content-Type", "text/html; charset=utf-8")
+        .into_iter()
+        .chain(headers)
+    {
         response.add_header(h);
     }
     if let Err(e) = request.respond(response) {
@@ -692,7 +709,7 @@ pub fn serve(server: &mut Server, port: u16) -> Result<()> {
                 request,
                 303,
                 String::new(),
-                vec![Header::from_bytes("Location", "/").expect("a valid header")],
+                header("Location", "/").into_iter().collect(),
             );
             continue;
         }

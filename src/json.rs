@@ -18,10 +18,18 @@ impl Json {
         Json::Str(text.into())
     }
 
+    /// A count as a JSON integer.
+    #[must_use]
+    pub fn count(n: usize) -> Json {
+        Json::Int(i64::try_from(n).unwrap_or(i64::MAX))
+    }
+
+    #[must_use]
     pub fn obj() -> Json {
         Json::Obj(Vec::new())
     }
 
+    #[must_use]
     pub fn get(&self, key: &str) -> Option<&Json> {
         match self {
             Json::Obj(pairs) => pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v),
@@ -29,6 +37,7 @@ impl Json {
         }
     }
 
+    #[must_use]
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Json::Str(text) => Some(text),
@@ -36,6 +45,7 @@ impl Json {
         }
     }
 
+    #[must_use]
     pub fn as_list(&self) -> Option<&Vec<Json>> {
         match self {
             Json::Arr(items) => Some(items),
@@ -43,6 +53,7 @@ impl Json {
         }
     }
 
+    #[must_use]
     pub fn as_pairs(&self) -> Option<&Vec<(String, Json)>> {
         match self {
             Json::Obj(pairs) => Some(pairs),
@@ -78,12 +89,14 @@ impl Json {
         }
     }
 
+    #[must_use]
     pub fn compact(&self) -> String {
         let mut out = String::new();
         self.write(&mut out, None, 0);
         out
     }
 
+    #[must_use]
     pub fn pretty(&self) -> String {
         let mut out = String::new();
         self.write(&mut out, Some(2), 0);
@@ -160,6 +173,7 @@ fn escape(text: &str, out: &mut String) {
 }
 
 /// A float the way Python prints it: `3.0`, `0.45`.
+#[must_use]
 pub fn float_text(value: f64) -> String {
     if value.is_finite() {
         format!("{value:?}")
@@ -169,6 +183,7 @@ pub fn float_text(value: f64) -> String {
 }
 
 /// Round half away from zero to a number of decimals, as the scores are shown.
+#[must_use]
 pub fn round(value: f64, decimals: i32) -> f64 {
     let factor = 10f64.powi(decimals);
     (value * factor).round() / factor

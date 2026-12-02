@@ -1,6 +1,4 @@
-mod support;
-
-use support::{COMPONENT, DECISION, Fixture, MARK};
+use crate::support::{COMPONENT, DECISION, Fixture, MARK};
 
 fn ids(hits: &[why_mcp::graph::Hit]) -> Vec<String> {
     hits.iter().map(|h| h.s.id.clone()).collect()

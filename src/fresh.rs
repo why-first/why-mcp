@@ -11,6 +11,7 @@ use crate::ingest::{load, load_texts, log, source_files};
 
 type Fingerprint = Vec<(String, Option<SystemTime>, u64)>;
 
+#[must_use]
 pub fn fingerprint(repo: &Repo) -> Fingerprint {
     let mut entries: Fingerprint = source_files(repo)
         .into_iter()
@@ -33,16 +34,14 @@ pub struct Served {
     fingerprints: HashMap<String, Fingerprint>,
 }
 
-impl Default for Served {
-    fn default() -> Self {
-        Served {
-            graph: Graph::empty(),
-            fingerprints: HashMap::new(),
-        }
-    }
-}
-
 impl Served {
+    pub fn new() -> Result<Served> {
+        Ok(Served {
+            graph: Graph::empty()?,
+            fingerprints: HashMap::new(),
+        })
+    }
+
     /// Rebuild the graphs of changed repositories; returns true if anything was rebuilt. A half-written file
     /// keeps that repository's previous graph; the next call retries.
     pub fn ensure_fresh(&mut self, config: &Config, force: bool) -> Result<bool> {

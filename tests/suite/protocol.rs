@@ -1,15 +1,11 @@
-mod support;
-
+use crate::support::{DECISION, Fixture};
 use serde_json::{Value, json};
-use support::{DECISION, Fixture};
 use why_mcp::mcp::{handle, serve};
 
 fn ask(server: &mut why_mcp::tools::Server, method: &str, params: Value) -> Value {
-    handle(
-        server,
-        &json!({"jsonrpc": "2.0", "id": 7, "method": method, "params": params}),
-    )
-    .expect("a request is answered")
+    let mut request = json!({"jsonrpc": "2.0", "id": 7, "method": method});
+    request["params"] = params;
+    handle(server, &request).expect("a request is answered")
 }
 
 #[test]

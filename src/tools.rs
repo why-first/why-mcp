@@ -22,6 +22,7 @@ pub enum Output {
 }
 
 impl Output {
+    #[must_use]
     pub fn text(&self) -> String {
         match self {
             Output::Text(t) => t.clone(),
@@ -52,10 +53,16 @@ impl Args<'_> {
     fn int(&self, key: &str, default: i64) -> i64 {
         match self.0.get(key) {
             Some(Json::Int(i)) => *i,
-            Some(Json::Float(f)) => *f as i64,
+            Some(Json::Float(f)) => f.trunc().to_string().parse().unwrap_or(default),
             Some(Json::Str(s)) => s.trim().parse().unwrap_or(default),
             _ => default,
         }
+    }
+
+    /// A non-negative count; negative values read as zero.
+    fn count(&self, key: &str, default: usize) -> usize {
+        let fallback = i64::try_from(default).unwrap_or(i64::MAX);
+        usize::try_from(self.int(key, fallback).max(0)).unwrap_or(usize::MAX)
     }
 
     fn flag(&self, key: &str, default: bool) -> bool {
@@ -108,13 +115,13 @@ fn is_plain_id(text: &str) -> bool {
 }
 
 impl Server {
-    pub fn new(config: Config) -> Server {
+    pub fn new(config: Config) -> Result<Server> {
         let telemetry = Telemetry::new(config.telemetry);
-        Server {
+        Ok(Server {
             config,
-            served: Served::default(),
+            served: Served::new()?,
             telemetry,
-        }
+        })
     }
 
     pub fn ensure_fresh(&mut self) -> Result<bool> {
@@ -203,7 +210,7 @@ impl Server {
                 Err(message) => return Ok(Output::Text(message)),
             }
         };
-        let result = self.dispatch(name, &Args(&args), &repo_name)?;
+        let result = self.dispatch(name, &Args(&args), &repo_name);
         let chars = result.text().chars().count();
         self.telemetry.record(
             "usage.jsonl",
@@ -212,23 +219,25 @@ impl Server {
                 ("repo", Json::str(&repo_name)),
                 ("tool", Json::str(name)),
                 ("args", args.clone()),
-                ("chars", Json::Int(chars as i64)),
+                ("chars", Json::count(chars)),
             ],
         );
         Ok(result)
     }
 
-    fn dispatch(&self, name: &str, args: &Args, repo: &str) -> Result<Output> {
+    fn dispatch(&self, name: &str, args: &Args, repo: &str) -> Output {
         let graph = self.graph();
         if repo == "all" {
-            return Ok(Output::Text(if name == "search" {
+            return Output::Text(if name == "search" {
                 self.search_all(args)
             } else {
                 self.find_text_all(args)
-            }));
+            });
         }
-        let view = graph.view(repo).expect("a resolved repository is served");
-        Ok(match name {
+        let Some(view) = graph.view(repo) else {
+            return Output::Text(format!("unknown repo '{repo}'"));
+        };
+        match name {
             "search" => Output::Text(search(&view, args)),
             "find_text" => Output::Text(find_text(&view, args)),
             "get" => Output::Data(get(&view, args)),
@@ -237,29 +246,25 @@ impl Server {
             "for_files" => Output::Text(for_files(&view, args)),
             "read_file" => Output::Text(self.read_file(args, repo)),
             _ => unreachable!("tools are checked before"),
-        })
+        }
     }
 
     fn search_all(&self, args: &Args) -> String {
         let (hits, partial) = self.graph().search_all(
             &args.string("query", ""),
             &args.string("type", ""),
-            args.int("limit", 10).max(0) as usize,
+            args.count("limit", 10),
         );
         search_lines(&hits, partial)
     }
 
     fn find_text_all(&self, args: &Args) -> String {
-        let (text, limit) = (
-            args.string("text", ""),
-            args.int("limit", 20).max(0) as usize,
-        );
+        let (text, limit) = (args.string("text", ""), args.count("limit", 20));
         let (mut total, mut hits) = (0, Vec::new());
         for name in self.graph().repos() {
-            let view = self
-                .graph()
-                .view(&name)
-                .expect("a listed repository is served");
+            let Some(view) = self.graph().view(&name) else {
+                continue;
+            };
             let (n, found) = view.find_text(&text, limit, 60);
             total += n;
             hits.extend(found.into_iter().map(|mut h| {
@@ -341,7 +346,7 @@ impl Server {
         ];
         entry.push((
             "issue_no",
-            number.parse::<i64>().map(Json::Int).unwrap_or(Json::Null),
+            number.parse::<i64>().map_or(Json::Null, Json::Int),
         ));
         for key in ["helpful", "found_via_mcp", "missed", "comment"] {
             entry.push((key, Json::str(args.string(key, ""))));
@@ -391,9 +396,8 @@ fn qualified(mut args: Json) -> Json {
     let ids = id_list(&args);
     let first = ids
         .iter()
-        .find(|i| split_qualified(i).is_some_and(|(_, id)| is_plain_id(id)));
-    if let (Some(first), 1) = (first, ids.len()) {
-        let (repo, bare) = split_qualified(first).expect("checked above");
+        .find_map(|i| split_qualified(i).filter(|(_, id)| is_plain_id(id)));
+    if let (Some((repo, bare)), 1) = (first, ids.len()) {
         let (repo, bare) = (repo.to_string(), bare.to_string());
         args.set("repo", Json::str(repo));
         if args.get("ids").is_some() {
@@ -430,7 +434,7 @@ fn search(view: &View, args: &Args) -> String {
     let (hits, partial) = view.search_ex(
         &args.string("query", ""),
         &args.string("type", ""),
-        args.int("limit", 10).max(0) as usize,
+        args.count("limit", 10),
     );
     search_lines(&hits, partial)
 }
@@ -452,7 +456,7 @@ fn find_text_lines(total: usize, hits: &[crate::graph::FoundText], limit: usize)
 }
 
 fn find_text(view: &View, args: &Args) -> String {
-    let limit = args.int("limit", 20).max(0) as usize;
+    let limit = args.count("limit", 20);
     let (total, hits) = view.find_text(&args.string("text", ""), limit, 60);
     find_text_lines(total, &hits, limit)
 }
@@ -586,8 +590,10 @@ fn get(view: &View, args: &Args) -> Json {
     if view.summary(&id).is_none() {
         let owners = view.find_id(&id);
         if owners.len() == 1 {
-            let other = view.g.view(&owners[0]).expect("an owner is served");
-            let mut n = get_record(&other, &id, include_files, include_schema);
+            let mut n = match view.g.view(&owners[0]) {
+                Some(other) => get_record(&other, &id, include_files, include_schema),
+                None => Json::obj(),
+            };
             n.set(
                 "resolved_in",
                 Json::Str(format!(
@@ -626,17 +632,14 @@ struct Item {
     xref: bool,
 }
 
-fn neighbors(view: &View, args: &Args) -> Output {
-    let ids = args.list("ids").unwrap_or_default();
+type Groups = Vec<(String, Vec<String>)>;
+
+/// The requested ids grouped by the repository that holds them, with a note for every redirection.
+fn neighbor_groups(view: &View, ids: &[String]) -> (Groups, Vec<String>) {
     let own = view.repo.to_string();
-    let depth = args.int("depth", 1).clamp(1, 4) as usize;
-    let types = args.list("types");
-    let max_results = args.int("max_results", 40).max(0) as usize;
-    let max_per_repo = args.int("max_per_repo", 3);
-    let expand = args.flag("expand_hubs", false);
     let mut notes = Vec::new();
-    let mut groups: Vec<(String, Vec<String>)> = Vec::new();
-    for i in &ids {
+    let mut groups: Groups = Vec::new();
+    for i in ids {
         let (mut target, bare) = match split_qualified(i) {
             Some((repo, rest)) if !rest.is_empty() && view.g.states.contains_key(repo) => {
                 (repo.to_string(), rest.to_string())
@@ -646,7 +649,7 @@ fn neighbors(view: &View, args: &Args) -> Output {
         if target == own && !view.st.nodes.contains(&bare) {
             let owners = view.find_id(&bare);
             if owners.len() == 1 {
-                target = owners[0].clone();
+                target.clone_from(&owners[0]);
                 notes.push(format!("{bare} is not in {own}; used {target}:{bare}"));
             } else if !owners.is_empty() {
                 notes.push(format!(
@@ -661,8 +664,19 @@ fn neighbors(view: &View, args: &Args) -> Output {
             None => groups.push((target, vec![bare])),
         }
     }
+    (groups, notes)
+}
+
+/// The artifacts around the start ids over all repositories, and the hubs that were not expanded.
+fn merge_neighbors(
+    view: &View,
+    groups: &Groups,
+    depth: usize,
+    hubs_open: bool,
+) -> (Vec<Item>, Vec<String>) {
+    let own = view.repo.to_string();
     let mut start: Vec<String> = Vec::new();
-    for (r, bare) in &groups {
+    for (r, bare) in groups {
         start.extend(bare.iter().map(|i| {
             if *r == own {
                 i.clone()
@@ -673,14 +687,10 @@ fn neighbors(view: &View, args: &Args) -> Output {
     }
     let mut merged: Vec<Item> = Vec::new();
     let mut skipped: Vec<String> = Vec::new();
-    for (target, bare) in &groups {
+    for (target, bare) in groups {
         let Some(other) = view.g.view(target) else {
             continue;
         };
-        let hubs_open = expand
-            || types
-                .as_ref()
-                .is_some_and(|t| t.iter().any(|x| x == "Requirement"));
         let (seen, hub_notes) = other.bfs(bare, depth, hubs_open);
         let prefix = if *target == own {
             String::new()
@@ -726,6 +736,46 @@ fn neighbors(view: &View, args: &Args) -> Output {
             }
         }
     }
+    (merged, skipped)
+}
+
+/// Keep at most `max_per_repo` artifacts of every other repository; the notes say how many were left out.
+fn limit_per_repo(res: Vec<Item>, max_per_repo: usize) -> (Vec<Item>, Vec<String>) {
+    let (mut taken, mut hidden): (BTreeMap<String, usize>, BTreeMap<String, usize>) =
+        (BTreeMap::new(), BTreeMap::new());
+    let mut kept = Vec::new();
+    for r in res {
+        let other = r
+            .xref
+            .then(|| r.id.split(':').next().unwrap_or_default().to_string());
+        if let Some(o) = &other {
+            if taken.get(o).copied().unwrap_or(0) >= max_per_repo {
+                *hidden.entry(o.clone()).or_default() += 1;
+                continue;
+            }
+            *taken.entry(o.clone()).or_default() += 1;
+        }
+        kept.push(r);
+    }
+    let notes = hidden
+        .iter()
+        .map(|(o, n)| format!("{n} more from {o} not listed (repo={o}, or max_per_repo=0)"))
+        .collect();
+    (kept, notes)
+}
+
+fn neighbors(view: &View, args: &Args) -> Output {
+    let ids = args.list("ids").unwrap_or_default();
+    let depth = args.count("depth", 1).clamp(1, 4);
+    let types = args.list("types");
+    let max_results = args.count("max_results", 40);
+    let max_per_repo = args.count("max_per_repo", 3);
+    let hubs_open = args.flag("expand_hubs", false)
+        || types
+            .as_ref()
+            .is_some_and(|t| t.iter().any(|x| x == "Requirement"));
+    let (groups, notes) = neighbor_groups(view, &ids);
+    let (merged, mut skipped) = merge_neighbors(view, &groups, depth, hubs_open);
     let mut res: Vec<Item> = merged
         .into_iter()
         .filter(|m| {
@@ -742,35 +792,16 @@ fn neighbors(view: &View, args: &Args) -> Output {
             .then_with(|| a.id.cmp(&b.id))
     });
     if max_per_repo > 0 {
-        let (mut taken, mut hidden): (BTreeMap<String, i64>, BTreeMap<String, usize>) =
-            (BTreeMap::new(), BTreeMap::new());
-        let mut kept = Vec::new();
-        for r in res {
-            let other = r
-                .xref
-                .then(|| r.id.split(':').next().unwrap_or_default().to_string());
-            if let Some(o) = &other {
-                if taken.get(o).copied().unwrap_or(0) >= max_per_repo {
-                    *hidden.entry(o.clone()).or_default() += 1;
-                    continue;
-                }
-                *taken.entry(o.clone()).or_default() += 1;
-            }
-            kept.push(r);
-        }
+        let (kept, hidden) = limit_per_repo(res, max_per_repo);
         res = kept;
-        skipped.extend(
-            hidden.iter().map(|(o, n)| {
-                format!("{n} more from {o} not listed (repo={o}, or max_per_repo=0)")
-            }),
-        );
+        skipped.extend(hidden);
     }
     let total = res.len();
     let shown: Vec<&Item> = res.iter().take(max_results).collect();
     if args.flag("verbose", false) {
         let mut out = Json::obj();
         out.set("start", Json::Arr(ids.iter().map(Json::str).collect()));
-        out.set("total", Json::Int(total as i64));
+        out.set("total", Json::count(total));
         out.set(
             "results",
             Json::Arr(shown.iter().map(|r| verbose_item(r)).collect()),
@@ -812,8 +843,8 @@ fn neighbors(view: &View, args: &Args) -> Output {
         ids.join(", ")
     );
     if total > shown.len() {
-        head += &format!(
-            " (showing {}; narrow with types or raise max_results)",
+        head = format!(
+            "{head} (showing {}; narrow with types or raise max_results)",
             shown.len()
         );
     }
@@ -831,7 +862,7 @@ fn neighbors(view: &View, args: &Args) -> Output {
 
 fn verbose_item(r: &Item) -> Json {
     let mut o = Json::obj();
-    o.set("distance", Json::Int(r.seen.distance as i64));
+    o.set("distance", Json::count(r.seen.distance));
     o.set("via", Json::str(&r.seen.via));
     o.set("rel", Json::str(&r.seen.rel));
     o.set("outgoing", Json::Bool(r.seen.outgoing));
@@ -861,7 +892,7 @@ fn verbose_item(r: &Item) -> Json {
 
 fn related(view: &View, args: &Args) -> String {
     let id = args.string("id", "");
-    match view.related(&id, args.int("limit", 10).max(0) as usize) {
+    match view.related(&id, args.count("limit", 10)) {
         None => format!("{id} is not a requirement"),
         Some(rows) if rows.is_empty() => "nothing related".into(),
         Some(rows) => rows
@@ -931,6 +962,7 @@ fn for_files(view: &View, args: &Args) -> String {
 }
 
 /// Used by the web UI as well: is the text a single (qualified) reference.
+#[must_use]
 pub fn is_reference(text: &str) -> bool {
     is_qref(text)
 }

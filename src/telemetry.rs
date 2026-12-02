@@ -15,53 +15,18 @@ pub struct Telemetry {
     session: String,
 }
 
+#[must_use]
 pub fn data_dir() -> PathBuf {
     config::home().join("data")
 }
 
-/// The offset of the local time zone from UTC in seconds at a moment (zero where it cannot be determined).
-#[cfg(unix)]
-fn local_offset(seconds: i64) -> i64 {
-    use std::ffi::{c_char, c_int, c_long};
-
-    // The leading fields and the two BSD extensions that macOS and Linux share.
-    #[repr(C)]
-    struct Tm {
-        fields: [c_int; 9],
-        gmtoff: c_long,
-        zone: *const c_char,
-    }
-    unsafe extern "C" {
-        fn tzset();
-        fn localtime_r(time: *const c_long, out: *mut Tm) -> *mut Tm;
-    }
-    let time = seconds as c_long;
-    let mut tm = Tm {
-        fields: [0; 9],
-        gmtoff: 0,
-        zone: std::ptr::null(),
-    };
-    // SAFETY: `Tm` matches the layout of C's `struct tm` on the supported Unix targets, `localtime_r` writes only
-    // into it and keeps no reference to it, and `time` outlives the call.
-    unsafe {
-        tzset();
-        if localtime_r(&time, &mut tm).is_null() {
-            0
-        } else {
-            tm.gmtoff as i64
-        }
-    }
-}
-
-#[cfg(not(unix))]
-fn local_offset(_seconds: i64) -> i64 {
-    0
-}
-
-/// A moment as local time with its zone, `2026-11-29T11:15:00+0100`, so that it can be converted.
-pub fn format_time(utc_seconds: i64, offset: i64) -> String {
-    let local = utc_seconds + offset;
-    let (days, rest) = (local.div_euclid(86_400), local.rem_euclid(86_400));
+/// A moment in UTC, `2026-11-29T10:15:00Z`.
+#[must_use]
+pub fn format_time(utc_seconds: i64) -> String {
+    let (days, rest) = (
+        utc_seconds.div_euclid(86_400),
+        utc_seconds.rem_euclid(86_400),
+    );
     // civil date from days since 1970-01-01 (Howard Hinnant's algorithm)
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
@@ -72,40 +37,34 @@ pub fn format_time(utc_seconds: i64, offset: i64) -> String {
     let day = doy - (153 * mp + 2) / 5 + 1;
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = yoe + era * 400 + i64::from(month <= 2);
-    let (sign, minutes) = if offset < 0 {
-        ('-', -offset / 60)
-    } else {
-        ('+', offset / 60)
-    };
     format!(
-        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}{sign}{:02}{:02}",
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
         rest / 3600,
         rest % 3600 / 60,
-        rest % 60,
-        minutes / 60,
-        minutes % 60
+        rest % 60
     )
 }
 
-/// The current local time with its zone offset.
+/// The current time in UTC.
+#[must_use]
 pub fn timestamp() -> String {
     let seconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0) as i64;
-    format_time(seconds, local_offset(seconds))
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
+    format_time(seconds)
 }
 
 impl Telemetry {
+    #[must_use]
     pub fn new(enabled: bool) -> Telemetry {
         Telemetry::in_directory(enabled, data_dir())
     }
 
+    #[must_use]
     pub fn in_directory(enabled: bool, dir: PathBuf) -> Telemetry {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map(|d| d.subsec_nanos())
-            .unwrap_or(0);
+            .map_or(0, |d| d.subsec_nanos());
         Telemetry {
             enabled,
             dir,
@@ -125,7 +84,7 @@ impl Telemetry {
             line.set(key, value);
         }
         let result = fs::create_dir_all(&self.dir)
-            .and_then(|_| {
+            .and_then(|()| {
                 OpenOptions::new()
                     .create(true)
                     .append(true)
@@ -143,23 +102,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_moment_is_shown_in_local_time_with_its_zone() {
-        assert_eq!(format_time(0, 0), "1970-01-01T00:00:00+0000");
-        assert_eq!(format_time(0, 3600), "1970-01-01T01:00:00+0100");
-        assert_eq!(
-            format_time(1_800_000_000, -(5 * 3600 + 1800)),
-            "2027-01-15T02:30:00-0530"
-        );
-        assert_eq!(format_time(1_795_000_000, 7200), "2026-11-18T13:06:40+0200");
+    fn a_moment_is_shown_in_utc() {
+        assert_eq!(format_time(0), "1970-01-01T00:00:00Z");
+        assert_eq!(format_time(1_800_000_000), "2027-01-15T08:00:00Z");
+        assert_eq!(format_time(1_795_000_000), "2026-11-18T11:06:40Z");
     }
 
     #[test]
-    fn the_current_timestamp_has_the_shape_of_a_local_iso_time() {
+    fn the_current_timestamp_has_the_shape_of_a_utc_iso_time() {
         let t = timestamp();
-        let bytes = t.as_bytes();
-        assert_eq!(t.len(), 24, "{t}");
+        assert_eq!(t.len(), 20, "{t}");
         assert!(
-            t.starts_with("20") && bytes[10] == b'T' && (bytes[19] == b'+' || bytes[19] == b'-'),
+            t.starts_with("20") && t.as_bytes()[10] == b'T' && t.ends_with('Z'),
             "{t}"
         );
     }
