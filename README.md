@@ -34,6 +34,14 @@ Why MCP is one native executable without dependencies for macOS and Linux (Apple
 
    The macOS executable is not notarized yet. If macOS blocks it, remove the quarantine mark once: `xattr -d com.apple.quarantine ~/.local/bin/why-mcp`.
 
+   With [mise](https://mise.jdx.dev) you can install a release and pin its version instead. mise picks the archive for your platform from the release:
+
+   ```bash
+   mise use --global github:why-first/why-mcp@0.1.0
+   ```
+
+   Change the pinned version to update. Register the shim `~/.local/share/mise/shims/why-mcp` in step 3, so that the registration survives updates. `why.example.yaml` is then not on your machine: copy it from this repository.
+
 2. Create your configuration. `~/.why-mcp` holds everything that belongs to your machine: `why.yaml` and, if you turn the telemetry on, the recorded `data/`. Set `WHY_MCP_HOME` to use another place. The archive contains `why.example.yaml` to start from; this is what it looks like:
 
    ```yaml
