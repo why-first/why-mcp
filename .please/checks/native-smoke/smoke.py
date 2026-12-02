@@ -1,23 +1,44 @@
 """Exercise the real executable on a fixture repository: version, MCP handshake and tools, web UI, read-only access."""
 
 import hashlib
+import http.client
 import json
 import os
-from pathlib import Path
 import socket
 import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
+from pathlib import Path
+from typing import IO, cast, final
+
+USAGE_ERROR = 2
 
 
-def target_directory():
-    result = subprocess.run(["cargo", "metadata", "--format-version", "1", "--no-deps", "--offline"], capture_output=True, text=True)
-    return Path(json.loads(result.stdout)["target_directory"]) if result.returncode == 0 else Path("target")
+def parse_json(text: str) -> object:
+    return cast("object", json.loads(text))
 
 
-def tree_digest(root):
+def as_object(value: object) -> dict[str, object]:
+    if not isinstance(value, dict):
+        raise TypeError(f"Expected a JSON object, got {type(value).__name__}")
+    return cast("dict[str, object]", value)
+
+
+def as_list(value: object) -> list[object]:
+    if not isinstance(value, list):
+        raise TypeError(f"Expected a JSON array, got {type(value).__name__}")
+    return cast("list[object]", value)
+
+
+def target_directory() -> Path:
+    result = subprocess.run(
+        ["cargo", "metadata", "--format-version", "1", "--no-deps", "--offline"], capture_output=True, text=True, check=False
+    )
+    return Path(str(as_object(parse_json(result.stdout))["target_directory"])) if result.returncode == 0 else Path("target")
+
+
+def tree_digest(root: Path) -> str:
     digest = hashlib.sha256()
     for path in sorted(root.rglob("*")):
         digest.update(str(path.relative_to(root)).encode())
@@ -26,23 +47,56 @@ def tree_digest(root):
     return digest.hexdigest()
 
 
-def write(path, text):
+def write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    _ = path.write_text(text)
 
 
-def fixture(root):
+def lines(*text: str) -> str:
+    return "".join(f"{line}\n" for line in text)
+
+
+def fixture(root: Path) -> None:
     write(
         root / "why/requirements/REQ-0001.yaml",
-        "id: REQ-0001\nname: Search Words\narea: core\ndescription: Queries match word stems.\nrationale: Short queries must work.\ndecisions:\n- DEC-0001\n",
+        lines(
+            "id: REQ-0001",
+            "name: Search Words",
+            "area: core",
+            "description: Queries match word stems.",
+            "rationale: Short queries must work.",
+            "decisions:",
+            "- DEC-0001",
+        ),
     )
     write(
         root / "why/decisions/DEC-0001.yaml",
-        "id: DEC-0001\nname: Use Stems\ncontext: Exact words are too strict.\ndecision: Match stems.\nrationale: Fewer misses.\n",
+        lines(
+            "id: DEC-0001",
+            "name: Use Stems",
+            "context: Exact words are too strict.",
+            "decision: Match stems.",
+            "rationale: Fewer misses.",
+        ),
     )
     write(
         root / "why/components/COMP-0001.yaml",
-        "id: COMP-0001\nname: Search\npurpose: Answers queries.\nscope:\n- Parses queries.\nout_of_scope:\n- description: Indexing.\nmust_not:\n- Write files.\nfiles:\n- src/search.py\ndepends_on: []\nrequirements:\n- REQ-0001\n",
+        lines(
+            "id: COMP-0001",
+            "name: Search",
+            "purpose: Answers queries.",
+            "scope:",
+            "- Parses queries.",
+            "out_of_scope:",
+            "- description: Indexing.",
+            "must_not:",
+            "- Write files.",
+            "files:",
+            "- src/search.py",
+            "depends_on: []",
+            "requirements:",
+            "- REQ-0001",
+        ),
     )
     write(
         root / "why/repository.yaml",
@@ -53,38 +107,54 @@ def fixture(root):
     write(root / "tests/test_search.py", "# " + "@" + "verifies REQ-0001\n")
 
 
+@final
 class Session:
-    def __init__(self, binary, env):
-        self.process = subprocess.Popen(
+    def __init__(self, binary: Path, env: dict[str, str]) -> None:
+        self.process: subprocess.Popen[str] = subprocess.Popen(
             [str(binary)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True
         )
+        if self.process.stdin is None or self.process.stdout is None:
+            raise RuntimeError("The server process has no pipes")
+        self.stdin: IO[str] = self.process.stdin
+        self.stdout: IO[str] = self.process.stdout
         self.number = 0
 
-    def request(self, method, params=None):
+    def request(self, method: str, params: dict[str, object] | None = None) -> dict[str, object]:
         self.number += 1
-        self.process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": self.number, "method": method, "params": params or {}}) + "\n")
-        self.process.stdin.flush()
-        answer = json.loads(self.process.stdout.readline())
+        message: dict[str, object] = {"jsonrpc": "2.0", "id": self.number, "method": method, "params": params or {}}
+        _ = self.stdin.write(json.dumps(message) + "\n")
+        self.stdin.flush()
+        answer = as_object(parse_json(self.stdout.readline()))
         assert answer["id"] == self.number and "error" not in answer, answer
-        return answer["result"]
+        return as_object(answer["result"])
 
-    def call(self, name, **arguments):
+    def call(self, name: str, **arguments: object) -> str:
         result = self.request("tools/call", {"name": name, "arguments": arguments})
         assert not result["isError"], result
-        return result["content"][0]["text"]
+        return str(as_object(as_list(result["content"])[0])["text"])
 
-    def close(self):
-        self.process.stdin.close()
-        self.process.wait(timeout=10)
+    def close(self) -> None:
+        self.stdin.close()
+        _ = self.process.wait(timeout=10)
 
 
-def free_port():
+def free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+        address = cast("tuple[str, int]", probe.getsockname())
+        return address[1]
 
 
-def main():
+def fetch(port: int, path: str, timeout: float) -> str:
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    try:
+        connection.request("GET", path)
+        return connection.getresponse().read().decode()
+    finally:
+        connection.close()
+
+
+def main() -> None:
     target = os.environ.get("BUILD_TARGET")
     default_binary = target_directory() / (f"{target}/release/why-mcp" if target else "release/why-mcp")
     binary = (Path(sys.argv[1]) if len(sys.argv) > 1 else default_binary).resolve()
@@ -102,20 +172,20 @@ def main():
             raise AssertionError("Smoke-tested binary does not match the planned release version")
         print(f"[0] why-mcp --version -> {version}")
         assert "why-mcp web" in subprocess.run([str(binary), "--help"], capture_output=True, text=True, env=env, check=True).stdout
-        assert subprocess.run([str(binary), "unknown"], capture_output=True, env=env).returncode == 2
+        assert subprocess.run([str(binary), "unknown"], capture_output=True, env=env, check=False).returncode == USAGE_ERROR
 
         session = Session(binary, env)
         initialized = session.request(
             "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "smoke", "version": "0"}}
         )
-        assert initialized["serverInfo"]["name"] == "why" and "FEEDBACK" not in initialized["instructions"]
+        assert as_object(initialized["serverInfo"])["name"] == "why" and "FEEDBACK" not in str(initialized["instructions"])
         assert session.request("ping") == {}
-        names = [tool["name"] for tool in session.request("tools/list")["tools"]]
+        names = [as_object(tool)["name"] for tool in as_list(session.request("tools/list")["tools"])]
         assert names == ["search", "find_text", "get", "neighbors", "related", "for_files", "read_file", "reindex"], names
         assert "REQ-0001 | Requirement | Search Words" in session.call("search", query="word stem", repo="demo")
-        assert "no hits" == session.call("search", query="zzzz", repo="demo")
+        assert session.call("search", query="zzzz", repo="demo") == "no hits"
         assert "Queries match word stems" in session.call("find_text", text="queries match", repo="demo")
-        assert json.loads(session.call("get", id="REQ-0001", repo="demo"))["name"] == "Search Words"
+        assert as_object(parse_json(session.call("get", id="REQ-0001", repo="demo")))["name"] == "Search Words"
         assert "DEC-0001 | Decision | Use Stems | d1" in session.call("neighbors", ids=["REQ-0001"], repo="demo")
         assert "COMP-0001 | Search | files: src/search.py" in session.call(
             "for_files", paths=["src/search.py", "tests/test_search.py"], repo="demo"
@@ -133,16 +203,16 @@ def main():
             page = None
             for _ in range(50):
                 try:
-                    page = urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=2).read().decode()
+                    page = fetch(port, "/", 2)
                     break
                 except OSError:
                     time.sleep(0.1)
             assert page and "demo" in page, "the web UI did not answer"
-            assert "Search Words" in urllib.request.urlopen(f"http://127.0.0.1:{port}/r/demo/doc/REQ-0001", timeout=5).read().decode()
+            assert "Search Words" in fetch(port, "/r/demo/doc/REQ-0001", 5)
             assert "/feedback" not in page
         finally:
             web.terminate()
-            web.wait(timeout=10)
+            _ = web.wait(timeout=10)
         print("[0] web UI")
 
         assert tree_digest(repository) == before, "the served repository was changed"

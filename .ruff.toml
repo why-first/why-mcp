@@ -1,1 +1,36 @@
 line-length = 140
+
+[lint]
+select = ["ALL"]
+ignore = [
+  "D",       # Require docstrings where they convey information the code cannot express.
+  "COM812",  # Ruff's formatter owns trailing comma placement.
+  "ISC001",  # Ruff's formatter can join string literals when it collapses lines.
+  "CPY001",  # The repository carries its license in LICENSE, not in a header of every script.
+  "INP001",  # The scripts run as files and are never imported as packages.
+  "EM101",   # Messages of the few exceptions in small scripts are clearer inline.
+  "EM102",   # Messages of the few exceptions in small scripts are clearer inline.
+  "TRY003",  # Messages of the few exceptions in small scripts are clearer inline.
+  "PT009",   # The tests use unittest and its assertion methods, not pytest.
+  "PT027",   # The tests use unittest and its assertion methods, not pytest.
+]
+
+[lint.per-file-ignores]
+".please/checks/*/smoke.py" = [
+  "S101",  # An assertion is the verdict of the smoke test.
+  "PT018", # Combined conditions state one verdict each.
+  "T201",  # Progress and verdict on stdout and stderr are the interface of the check.
+  "S603",  # The scripts run the built executable and cargo with controlled arguments.
+  "S607",  # cargo is resolved from PATH on purpose.
+  "BLE001", # A crash must exit with a technical error code, never with a FAIL verdict.
+]
+".please/checks/python-tests/run.py" = [
+  "T201",   # The error on stderr is the interface of the check.
+  "BLE001", # A crash must exit with a technical error code, never with a FAIL verdict.
+]
+".github/scripts/test_release.py" = [
+  "S603", # The test runs the packager with the current interpreter and controlled arguments.
+]
+
+[lint.pylint]
+max-statements = 70 # The smoke test is one linear scenario that reads best undivided.
