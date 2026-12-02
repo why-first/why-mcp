@@ -16,8 +16,8 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
-# The smoke tests drive the built executable and report a verdict on the console.
-".please/checks/*/smoke.py" = [
+# The smoke test drives the built executable and report a verdict on the console.
+"tools/smoke.py" = [
   "S101",  # An assertion is the verdict of the smoke test.
   "PT018", # Combined conditions state one verdict each.
   "T201",  # Progress and verdict on stdout and stderr are the interface of the check.
