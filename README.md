@@ -19,7 +19,7 @@ It is experimental. It is one small executable that only reads your repositories
 | `read_file` | Read a file inside `why/` or one that the repository lists as documentation or tests. |
 | `reindex` | Force a rebuild. Normally unnecessary: changed files are detected on every call. |
 
-Every tool takes `repo`, the name of the repository in your configuration. `repo="all"` searches every served repository, and an id prefixed with the name of another repository and a colon points into that repository.
+Every tool takes `repo`: the absolute path of the folder you work in, or the name, alias or source (`github:owner/name`) of a repository, ignoring case. A path serves exactly that checkout, wherever it is and also in a Git worktree, with its uncommitted changes; the repository is identified by the `source` in its `why/repository.yaml`, not by its location. `repo="all"` searches every served repository, and an id prefixed with the name of another repository and a colon points into that repository.
 
 ## Install
 
@@ -45,18 +45,21 @@ Why MCP is one native executable without dependencies for macOS and Linux (Apple
 2. Create your configuration. `~/.why-mcp` holds everything that belongs to your machine: `why.yaml` and, if you turn the telemetry on, the recorded `data/`. Set `WHY_MCP_HOME` to use another place. The archive contains `why.example.yaml` to start from; this is what it looks like:
 
    ```yaml
-   # ~/.why-mcp/why.yaml: one entry per repository that has a why/ folder
+   # ~/.why-mcp/why.yaml
+   # Every repository below these folders that has a why/repository.yaml is served, once per source.
+   roots:
+     - ~/src
+
+   # Optional: list a repository explicitly, for example to name it differently or to serve one outside the roots.
    repos:
-     my-service:
-       path: ~/src/my-service
      my-library:
-       path: ~/src/my-library
+       path: ~/elsewhere/my-library
 
    # Optional. Usage log and feedback tool, off by default (see Privacy).
    telemetry: false
    ```
 
-   The name is what every tool takes as `repo`. A repository is served when it has a `why/` folder.
+   A repository is served when it has a `why/repository.yaml`. It is found below `roots` (to a depth of three folders, without dot, `node_modules`, `target`, `dist` and `build` folders), or listed in `repos`, or asked for by its folder: an agent that passes the path of its working folder as `repo` gets that checkout even when it is not under a root, as in a new clone or a Git worktree. When a session starts inside a checkout and a tool names that repository, that checkout is read. Further checkouts of a repository count for its alias in the usage log and feedback and stay out of searches across repositories.
 
 3. Register the server with your agent. The command is always the path to the executable, without arguments.
 

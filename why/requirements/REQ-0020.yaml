@@ -1,0 +1,8 @@
+id: REQ-0020
+name: Folder as Repository
+area: serving
+description: >-
+  A tool accepts the path of a folder inside a repository checkout as repo. The server serves the checkout that holds the nearest why/repository.yaml above that folder, at any location and in a Git worktree, and answers with an error that names the folder when there is none.
+rationale: An agent that works in a worktree or a new clone reads its own state of the Why, including its uncommitted changes, without a configuration entry.
+decisions:
+- DEC-0004

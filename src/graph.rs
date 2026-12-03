@@ -231,10 +231,15 @@ pub struct Ownership {
     pub artifacts: Vec<(String, Summary)>,
 }
 
+/// Further checkouts of a repository are served as `alias@folder`.
+fn is_other_checkout(name: &str) -> bool {
+    name.contains('@')
+}
+
 impl Graph {
     pub fn new(states: BTreeMap<String, State>) -> Result<Graph> {
         let mut xin: HashMap<(String, String), XIn> = HashMap::new();
-        for (repo, st) in &states {
+        for (repo, st) in states.iter().filter(|(repo, _)| !is_other_checkout(repo)) {
             let mut sources: Vec<&String> = st.xout.keys().collect();
             sources.sort();
             for src in sources {
@@ -253,7 +258,7 @@ impl Graph {
         let db = fts("repo UNINDEXED, id, name, f_main, f_why, f_rest")?;
         {
             let mut insert = db.prepare("INSERT INTO fts VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
-            for (repo, st) in &states {
+            for (repo, st) in states.iter().filter(|(repo, _)| !is_other_checkout(repo)) {
                 for n in st.nodes.iter() {
                     insert.execute([repo, &n.id, &n.name, &n.f_main, &n.f_why, &n.f_rest])?;
                 }
@@ -273,8 +278,13 @@ impl Graph {
         Graph::new(BTreeMap::new())
     }
 
+    /// The repositories to list and search across; further checkouts of a repository stay out.
     pub fn repos(&self) -> Vec<String> {
-        self.states.keys().cloned().collect()
+        self.states
+            .keys()
+            .filter(|name| !is_other_checkout(name))
+            .cloned()
+            .collect()
     }
 
     pub fn view<'a>(&'a self, repo: &'a str) -> Option<View<'a>> {

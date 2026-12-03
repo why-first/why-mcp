@@ -5,7 +5,8 @@ use std::fs;
 
 use anyhow::Result;
 
-use crate::config::Config;
+use crate::config::{Config, Repo, expand};
+use crate::discovery::{Registry, alias_of, checkout_of, find_by_name, is_path};
 use crate::fresh::Served;
 use crate::glob::any_match;
 use crate::graph::{Graph, Hit, Seen, Summary, View};
@@ -35,6 +36,7 @@ pub struct Server {
     pub config: Config,
     pub served: Served,
     pub telemetry: Telemetry,
+    registry: Registry,
 }
 
 // ---- arguments -----------------------------------------------------------------------------------------------
@@ -116,16 +118,75 @@ fn is_plain_id(text: &str) -> bool {
 
 impl Server {
     pub fn new(config: Config) -> Result<Server> {
+        Server::with_registry(config, Registry::new())
+    }
+
+    /// A server whose session counts as started in `folder`.
+    pub fn started_in(config: Config, folder: &std::path::Path) -> Result<Server> {
+        Server::with_registry(config, Registry::started_in(folder))
+    }
+
+    fn with_registry(config: Config, registry: Registry) -> Result<Server> {
         let telemetry = Telemetry::new(config.telemetry);
         Ok(Server {
             config,
             served: Served::new()?,
             telemetry,
+            registry,
         })
     }
 
+    /// Every served repository, by name.
+    #[must_use]
+    pub fn repos(&self) -> Vec<Repo> {
+        self.registry.repos(&self.config)
+    }
+
     pub fn ensure_fresh(&mut self) -> Result<bool> {
-        self.served.ensure_fresh(&self.config, false)
+        self.registry.refresh(&self.config, false);
+        self.served.ensure_fresh(&self.repos(), false)
+    }
+
+    /// Look for repositories again and rebuild every graph.
+    pub fn reindex(&mut self) -> Result<bool> {
+        self.registry.refresh(&self.config, true);
+        self.served.ensure_fresh(&self.repos(), true)
+    }
+
+    /// The served repository that a `repo` argument means: a name, alias or source, or the folder the agent
+    /// works in. A checkout that is not served yet is added; an argument that matches nothing is passed on.
+    fn locate(&mut self, given: &str) -> std::result::Result<String, String> {
+        if is_path(given) {
+            let Some(folder) = checkout_of(&expand(given)) else {
+                return Err(format!("no why/repository.yaml at or above {given}"));
+            };
+            let Some(name) = self.registry.adopt(&self.config, &folder) else {
+                return Err(format!(
+                    "{} declares no repository alias in why/repository.yaml",
+                    folder.display()
+                ));
+            };
+            self.ensure_fresh().map_err(|e| e.to_string())?;
+            return Ok(name);
+        }
+        let mut found = find_by_name(&self.repos(), given).cloned();
+        if found.is_none() && !given.is_empty() {
+            self.registry.refresh(&self.config, true);
+            found = find_by_name(&self.repos(), given).cloned();
+            if found.is_some() {
+                self.ensure_fresh().map_err(|e| e.to_string())?;
+            }
+        }
+        let Some(repo) = found else {
+            return Ok(given.to_string());
+        };
+        if let Some(session) = self.registry.session_checkout_of(&self.config, &repo) {
+            if let Some(name) = self.registry.adopt(&self.config, &session) {
+                self.ensure_fresh().map_err(|e| e.to_string())?;
+                return Ok(name);
+            }
+        }
+        Ok(repo.name)
     }
 
     fn graph(&self) -> &Graph {
@@ -135,7 +196,7 @@ impl Server {
     /// The repository to query: the given one, or the only one served.
     fn resolve(&self, repo: &str) -> std::result::Result<String, String> {
         let names = self.graph().repos();
-        if names.iter().any(|n| n == repo) {
+        if self.graph().states.contains_key(repo) {
             return Ok(repo.to_string());
         }
         if repo.is_empty() && names.len() == 1 {
@@ -146,8 +207,7 @@ impl Server {
         } else {
             names.join(", ")
         };
-        let hint =
-            " Use search or find_text with repo=\"all\" to look across the served repositories.";
+        let hint = " Pass the absolute path of the folder you work in as repo, or use search or find_text with repo=\"all\" to look across the served repositories.";
         if !repo.is_empty() && !repo.starts_with('.') && self.config.is_configured(repo) {
             return Err(format!(
                 "{repo} has no why/ yet, so it is not served; served: {served}.{hint} get and neighbors accept qualified ids such as shared:CON-0002."
@@ -169,10 +229,20 @@ impl Server {
         }
         match name {
             "reindex" => {
-                self.served.ensure_fresh(&self.config, true)?;
+                self.reindex()?;
                 return Ok(Output::Text("reindexed".into()));
             }
             "feedback" if self.telemetry.enabled => {
+                let given = args
+                    .get("repo")
+                    .and_then(Json::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                if !given.is_empty() {
+                    if let Ok(name) = self.locate(&given) {
+                        args.set("repo", Json::str(alias_of(&name)));
+                    }
+                }
                 return Ok(Output::Text(self.feedback(&Args(&args))));
             }
             "feedback" => anyhow::bail!("unknown tool: feedback"),
@@ -191,6 +261,11 @@ impl Server {
                 .and_then(Json::as_str)
                 .unwrap_or("")
                 .to_string();
+            let given = match self.locate(&given) {
+                Ok(name) => name,
+                Err(message) => return Ok(Output::Text(message)),
+            };
+            args.set("repo", Json::str(&given));
             let mut resolved = self.resolve(&given);
             if resolved.is_err() && matches!(name, "get" | "neighbors") {
                 // bootstrap: the repository has no why/ yet, the ids point elsewhere
@@ -216,7 +291,7 @@ impl Server {
             "usage.jsonl",
             vec![
                 ("v", Json::str(VERSION)),
-                ("repo", Json::str(&repo_name)),
+                ("repo", Json::str(alias_of(&repo_name))),
                 ("tool", Json::str(name)),
                 ("args", args.clone()),
                 ("chars", Json::count(chars)),
@@ -278,7 +353,7 @@ impl Server {
 
     fn read_file(&self, args: &Args, repo: &str) -> String {
         let path = args.string("path", "");
-        let Some(entry) = self.config.repos().into_iter().find(|r| r.name == repo) else {
+        let Some(entry) = self.repos().into_iter().find(|r| r.name == repo) else {
             return format!("error: unknown repository '{repo}'");
         };
         let Ok(root) = fs::canonicalize(&entry.root) else {

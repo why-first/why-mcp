@@ -655,7 +655,6 @@ fn route(server: &mut Server, url: &str) -> (u16, String) {
         repo: Some(repo),
     };
     let root = server
-        .config
         .repos()
         .into_iter()
         .find(|r| r.name == repo)
@@ -701,7 +700,7 @@ pub fn serve(server: &mut Server, port: u16) -> Result<()> {
     for request in http.incoming_requests() {
         if *request.method() == Method::Post {
             if request.url().ends_with("/reindex") {
-                if let Err(e) = server.served.ensure_fresh(&server.config, true) {
+                if let Err(e) = server.reindex() {
                     log(&format!("error: {e:#}"));
                 }
             }

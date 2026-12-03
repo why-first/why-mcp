@@ -1,6 +1,7 @@
 //! Why MCP: serves the Why of one or more repositories as a graph with full-text search.
 
 pub mod config;
+pub mod discovery;
 pub mod fresh;
 pub mod glob;
 pub mod graph;

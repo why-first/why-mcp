@@ -3,6 +3,7 @@ name: Configuration
 purpose: Decides which repositories are served and how their tests and documentation are found.
 scope:
 - Reads the local configuration and the repository file of each repository.
+- Finds repositories below configured roots and from the folder an agent works in, and identifies each by its declared source.
 - Matches glob patterns against paths.
 out_of_scope:
 - description: Reading the files that the settings point to.
@@ -12,8 +13,13 @@ must_not:
 files:
 - src/config.rs
 - src/glob.rs
+- src/discovery.rs
 depends_on:
 - COMP-0006
 requirements:
 - REQ-0007
 - REQ-0015
+- REQ-0020
+- REQ-0021
+- REQ-0022
+- REQ-0023

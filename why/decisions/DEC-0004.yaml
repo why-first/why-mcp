@@ -1,0 +1,8 @@
+id: DEC-0004
+name: A Repository Is Identified by Its Declared Source
+context: >-
+  Agents work in checkouts that move: a second clone, a Git worktree per task, a bare repository whose worktrees are created and removed. The first version served the repositories listed by name and path in the local configuration, so a repository that was missing there, or checked out elsewhere, was not served at all, and a name that differed from the folder name failed.
+decision: >-
+  A repository is identified by the source in its own why/repository.yaml, with its alias as the short name. The server finds a repository by that file: from the folder an agent works in, and from configured root directories it scans. The Git remote is not used for identity. The listing of repositories in the configuration stays possible.
+rationale: >-
+  The source is versioned with the repository, reviewed in Git, identical in every checkout and independent of Git configuration. A remote differs between SSH and HTTPS, points at a fork or is missing. Identity from the repository file serves every checkout and worktree without configuration and keeps feedback and usage attributable to one repository.

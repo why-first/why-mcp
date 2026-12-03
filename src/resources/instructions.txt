@@ -3,9 +3,10 @@ ROUTING: for finding and reading requirements, decisions, components and contrac
 for checking which of them an issue or code change affects, use this server FIRST. Read or edit the YAML files
 directly only afterwards, for the artifacts you actually change, or when these tools are not enough.
 
-REPO: every tool takes `repo`, the repository folder you work in (its name in the server configuration).
-Always pass it, also when you were started in another folder: each repository has its own why/ with its own IDs
-(REQ-0001 exists in several). Only repositories that have a why/ folder are served; a wrong name lists them. When you do not know which
+REPO: every tool takes `repo`: pass the absolute path of the folder you work in (also a Git worktree), or the name,
+alias or source of the repository (github:owner/name), ignoring case. A path serves exactly that checkout, with its
+own uncommitted changes. Always pass it, also when you were started in another folder: each repository has its own
+why/ with its own IDs (REQ-0001 exists in several). A repository is served when it has a why/repository.yaml; a wrong name lists them. When you do not know which
 repository owns a topic, or your repository has no why/ yet (or it is not configured), call search or find_text with
 repo="all": it searches every served repository and returns qualified ids (shared:CON-0002).
 

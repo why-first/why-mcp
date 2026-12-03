@@ -5,7 +5,7 @@ use std::time::SystemTime;
 
 use anyhow::Result;
 
-use crate::config::{Config, Repo};
+use crate::config::Repo;
 use crate::graph::{Graph, State};
 use crate::ingest::{load, load_texts, log, source_files};
 
@@ -44,8 +44,7 @@ impl Served {
 
     /// Rebuild the graphs of changed repositories; returns true if anything was rebuilt. A half-written file
     /// keeps that repository's previous graph; the next call retries.
-    pub fn ensure_fresh(&mut self, config: &Config, force: bool) -> Result<bool> {
-        let repos = config.repos();
+    pub fn ensure_fresh(&mut self, repos: &[Repo], force: bool) -> Result<bool> {
         let current: HashMap<String, Fingerprint> = repos
             .iter()
             .map(|r| (r.name.clone(), fingerprint(r)))
@@ -59,7 +58,7 @@ impl Served {
         let mut old = std::mem::take(&mut self.graph.states);
         let mut states: BTreeMap<String, State> = BTreeMap::new();
         let mut rebuilt = false;
-        for repo in &repos {
+        for repo in repos {
             let fp = current[&repo.name].clone();
             if !force && self.fingerprints.get(&repo.name) == Some(&fp) {
                 if let Some(state) = old.remove(&repo.name) {

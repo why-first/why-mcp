@@ -1,0 +1,8 @@
+id: REQ-0022
+name: Repositories Found Below Roots
+area: serving
+description: >-
+  The configuration may name root directories. The server serves each repository below them that has a why/repository.yaml, to a limited depth and without dependency and build directories, once per source with the checkout that has a Git directory, and finds new checkouts without a restart.
+rationale: A repository that is checked out under a known root is served without an entry in the configuration, so no repository is forgotten.
+decisions:
+- DEC-0004

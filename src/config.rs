@@ -16,6 +16,10 @@ use crate::yaml;
 pub struct Repo {
     pub name: String,
     pub root: PathBuf,
+    /// The alias declared in why/repository.yaml; empty when the file does not say.
+    pub alias: String,
+    /// The source declared in why/repository.yaml, for example `github:owner/name`; empty when it does not say.
+    pub source: String,
     /// Glob patterns for test files; empty means: detect by convention.
     pub tests: Vec<String>,
     /// Glob patterns for documentation; empty means: none.
@@ -29,6 +33,8 @@ pub struct Config {
     pub telemetry: bool,
     /// Every configured repository (name, path) in name order, served or not.
     pub repos: Vec<(String, PathBuf)>,
+    /// Directories below which repositories with a why/repository.yaml are found without being listed.
+    pub roots: Vec<PathBuf>,
     defaults: Settings,
     overrides: Vec<(String, Settings)>,
 }
@@ -58,7 +64,9 @@ pub fn config_path() -> PathBuf {
     }
 }
 
-fn expand(path: &str) -> PathBuf {
+/// A path with a leading `~` resolved to the home directory.
+#[must_use]
+pub fn expand(path: &str) -> PathBuf {
     match path
         .strip_prefix("~/")
         .or_else(|| (path == "~").then_some(""))
@@ -96,6 +104,11 @@ impl Config {
             defaults: doc.get("defaults").map(settings).unwrap_or_default(),
             ..Config::default()
         };
+        config.roots = strings(doc.get("roots"))
+            .unwrap_or_default()
+            .iter()
+            .map(|r| expand(r))
+            .collect();
         let mut repos: Vec<(String, PathBuf, Settings)> = Vec::new();
         if let Some(pairs) = doc.get("repos").and_then(Json::as_pairs) {
             for (name, table) in pairs {
@@ -134,29 +147,37 @@ impl Config {
             .iter()
             .zip(&self.overrides)
             .filter(|((_, root), _)| root.join("why").is_dir())
-            .map(|((name, root), (_, own))| {
-                let repo = Repo {
-                    name: name.clone(),
-                    root: root.clone(),
-                    tests: own
-                        .tests
-                        .clone()
-                        .or(self.defaults.tests.clone())
-                        .unwrap_or_default(),
-                    docs: own
-                        .docs
-                        .clone()
-                        .or(self.defaults.docs.clone())
-                        .unwrap_or_default(),
-                    hidden_dirs: own
-                        .hidden_dirs
-                        .clone()
-                        .or(self.defaults.hidden_dirs.clone())
-                        .unwrap_or_default(),
-                };
-                declared(repo)
-            })
+            .map(|((name, root), (_, own))| self.repo_with(name, root, own))
             .collect()
+    }
+
+    /// A repository found by its folder, with the default settings.
+    #[must_use]
+    pub fn repo_at(&self, name: &str, root: &Path) -> Repo {
+        self.repo_with(name, root, &Settings::default())
+    }
+
+    fn repo_with(&self, name: &str, root: &Path, own: &Settings) -> Repo {
+        declared(Repo {
+            name: name.to_string(),
+            root: root.to_path_buf(),
+            tests: own
+                .tests
+                .clone()
+                .or(self.defaults.tests.clone())
+                .unwrap_or_default(),
+            docs: own
+                .docs
+                .clone()
+                .or(self.defaults.docs.clone())
+                .unwrap_or_default(),
+            hidden_dirs: own
+                .hidden_dirs
+                .clone()
+                .or(self.defaults.hidden_dirs.clone())
+                .unwrap_or_default(),
+            ..Repo::default()
+        })
     }
 
     #[must_use]
@@ -171,6 +192,11 @@ fn declared(mut repo: Repo) -> Repo {
         .ok()
         .and_then(|t| yaml::parse(&t).ok().flatten());
     if let Some(file) = file {
+        if let Some(own) = file.get("repository") {
+            let text = |key| own.get(key).and_then(Json::as_str).unwrap_or_default();
+            repo.alias = text("alias").to_string();
+            repo.source = text("source").to_string();
+        }
         if let Some(tests) = strings(file.get("tests")).filter(|t| !t.is_empty()) {
             repo.tests = tests;
         }

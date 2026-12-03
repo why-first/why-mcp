@@ -1,0 +1,8 @@
+id: REQ-0023
+name: Worktree of the Session
+area: serving
+description: >-
+  When the server was started inside a checkout of a repository and a tool names that repository without a path, the tool serves the checkout the server was started in. Usage and feedback record the repository by its alias.
+rationale: A session that starts inside a worktree reads that worktree even when the agent passes only the repository name, and the records of all checkouts of a repository add up.
+decisions:
+- DEC-0004

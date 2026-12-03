@@ -1,0 +1,8 @@
+id: REQ-0021
+name: Repository Names and Aliases
+area: serving
+description: >-
+  A tool resolves repo by the configured name, the repository alias, the source with or without its ecosystem prefix and the name of the repository folder, ignoring case, and accepts only an unambiguous match.
+rationale: An agent that passes the name of the folder it works in or the name of the repository in the Why finds it, without knowing how the configuration spells it.
+decisions:
+- DEC-0004

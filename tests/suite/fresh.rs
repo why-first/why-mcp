@@ -22,16 +22,16 @@ fn the_graph_is_rebuilt_when_a_source_file_changed() {
         Config::parse(&f.config_text()).unwrap(),
         Served::new().unwrap(),
     );
-    assert!(served.ensure_fresh(&config, false).unwrap());
+    assert!(served.ensure_fresh(&config.repos(), false).unwrap());
     assert_eq!(hits(&served, "original"), ["REQ-0001"]);
-    assert!(!served.ensure_fresh(&config, false).unwrap());
+    assert!(!served.ensure_fresh(&config.repos(), false).unwrap());
     f.requirement(
         1,
         "Words",
         "Rewritten wording, now longer so that the size differs.",
         "",
     );
-    assert!(served.ensure_fresh(&config, false).unwrap());
+    assert!(served.ensure_fresh(&config.repos(), false).unwrap());
     assert_eq!(hits(&served, "rewritten"), ["REQ-0001"]);
     assert_eq!(hits(&served, "original"), [] as [std::string::String; 0]);
 }
@@ -49,7 +49,7 @@ fn a_new_repository_with_a_why_folder_is_served() {
         other.display()
     );
     let (config, mut served) = (Config::parse(&text).unwrap(), Served::new().unwrap());
-    served.ensure_fresh(&config, false).unwrap();
+    served.ensure_fresh(&config.repos(), false).unwrap();
     assert_eq!(served.graph.repos(), ["demo", "other"]);
 }
 
@@ -62,11 +62,11 @@ fn a_half_written_file_keeps_the_previous_graph() {
         Config::parse(&f.config_text()).unwrap(),
         Served::new().unwrap(),
     );
-    served.ensure_fresh(&config, false).unwrap();
+    served.ensure_fresh(&config.repos(), false).unwrap();
     f.write("why/requirements/REQ-0001.yaml", "id: [\n");
-    assert!(!served.ensure_fresh(&config, false).unwrap());
+    assert!(!served.ensure_fresh(&config.repos(), false).unwrap());
     assert_eq!(hits(&served, "original"), ["REQ-0001"]);
     f.requirement(1, "Words", "Fixed wording after the edit finished.", "");
-    assert!(served.ensure_fresh(&config, false).unwrap());
+    assert!(served.ensure_fresh(&config.repos(), false).unwrap());
     assert_eq!(hits(&served, "fixed"), ["REQ-0001"]);
 }

@@ -58,9 +58,9 @@ fn run(action: impl FnOnce(&mut Server) -> anyhow::Result<()>) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if config.repos.is_empty() {
+    if config.repos.is_empty() && config.roots.is_empty() {
         eprintln!(
-            "no repositories configured: create {} (see why.example.yaml)",
+            "no repositories or roots configured: create {} (see why.example.yaml)",
             why_mcp::config::config_path().display()
         );
     }
