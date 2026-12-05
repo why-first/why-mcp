@@ -917,7 +917,7 @@ fn neighbors(view: &View, args: &Args) -> Output {
     );
     if total > shown.len() {
         head = format!(
-            "{head} (truncated: showing {}, {} left out; narrow with types or raise max_results)",
+            "{head} (truncated: showing {}, {} left out; narrow with types, e.g. types=[\"Requirement\"], or raise max_results)",
             shown.len(),
             total - shown.len()
         );
