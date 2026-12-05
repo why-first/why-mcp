@@ -564,7 +564,16 @@ fn schema_summary(content: &str) -> Option<Json> {
 fn get_record(view: &View, id: &str, include_files: bool, include_schema: bool) -> Json {
     let Some(mut n) = view.node(id) else {
         let mut e = Json::obj();
-        e.set("error", Json::str(format!("unknown id {id}")));
+        let hint = match split_qualified(id) {
+            Some((repo, path)) if !is_plain_id(path) => {
+                format!("; to read a file use read_file(path='{path}', repo='{repo}')")
+            }
+            None if id.contains('/') => {
+                format!("; to read a file use read_file(path='{id}', repo=...)")
+            }
+            _ => String::new(),
+        };
+        e.set("error", Json::str(format!("unknown id {id}{hint}")));
         return e;
     };
     let unresolved = view.unresolved(id);

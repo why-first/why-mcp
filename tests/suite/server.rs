@@ -64,6 +64,25 @@ fn a_directory_lists_its_entries_only_when_it_holds_readable_files() {
     assert!(read(&mut server, "notes").starts_with("error:"));
 }
 
+// @verifies REQ-0004
+// @verifies REQ-0011
+#[test]
+fn get_with_a_qualified_document_path_names_read_file() {
+    let (_f, mut server) = served();
+    let answer = call(
+        &mut server,
+        "get",
+        &[
+            ("id", Json::str("demo:docs/guide.md")),
+            ("repo", Json::str("demo")),
+        ],
+    );
+    assert!(
+        answer.contains("read_file(path='docs/guide.md', repo='demo')"),
+        "{answer}"
+    );
+}
+
 // @verifies REQ-0019
 #[test]
 fn a_contract_names_its_api_version_and_outlines_a_large_schema() {
