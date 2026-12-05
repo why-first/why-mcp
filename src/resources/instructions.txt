@@ -31,7 +31,7 @@ WHEN
   for_files(repo, paths=["tests/x.rs"]). A requirement without a Test neighbor is not cited by any test.
 - Which tests cover a contract: neighbors(repo, ids=[CON-...], types=["Test"], depth=2) (via its requirements).
 - Siblings of a requirement that the issue did not name: related(repo, id) ranks requirements sharing component,
-  decision, contract, test file or area with it. Use it for each core requirement of the issue.
+  decision or contract first, then those sharing only a test file or area. Use it for each core requirement of the issue.
 - Terminology changes and renames (a word, a file name, a setting): the graph does not link by wording. Use
   find_text for why/ and docs/, and rg for code, instead of walking neighbors.
 - Need the full text of one artifact (a contract's Markdown comes with it): get(repo, id).

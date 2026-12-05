@@ -2,5 +2,5 @@ id: REQ-0008
 name: Word-Stem Search
 area: search
 description: >-
-  Search finds artifacts by topic words without their exact wording, ranks matches in names and descriptions above matches in the remaining text and marks a result that matched only some of the words as partial.
+  Search finds artifacts by topic words without their exact wording, ranks results whose name contains all query terms first, then matches in names and descriptions above matches in the remaining text and marks a result that matched only some of the words as partial.
 rationale: Short topic queries must find the relevant artifact without exact wording.

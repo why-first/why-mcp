@@ -1,7 +1,7 @@
 [
   {
     "name": "search",
-    "description": "Full-text search; all terms must match (falls back to any term, marked `partial`). Matches in name and\n    description rank above rationale and other fields. A match inside a contract's document or schema shows the\n    contract; Markdown outside why/ (type Doc) ranks below artifacts. Output lines:\n    `id | type | name | score`. repo=\"all\" searches every served repository (ids become repo:ID).\n\n    type filters: Requirement, Decision, Component, ApiContract, Contract, Document, Test.\n    Note: tokens are word stems (\"import\" finds \"imported\"); for substrings or paths use find_text.\n    ",
+    "description": "Full-text search; all terms must match (falls back to any term, marked `partial`). Results whose name contains all terms come first; matches in name and\n    description rank above rationale and other fields. A match inside a contract's document or schema shows the\n    contract; Markdown outside why/ (type Doc) ranks below artifacts. Output lines:\n    `id | type | name | score`. repo=\"all\" searches every served repository (ids become repo:ID).\n\n    type filters: Requirement, Decision, Component, ApiContract, Contract, Document, Test.\n    Note: tokens are word stems (\"import\" finds \"imported\"); for substrings or paths use find_text.\n    ",
     "inputSchema": {
       "properties": {
         "query": {
@@ -157,7 +157,7 @@
   },
   {
     "name": "related",
-    "description": "Requirements most closely related to one requirement, even without a direct link: they share a\n    component, decision, contract, test file or area with it, weighted by how specific the shared item is.\n    Use it after neighbors to find siblings the issue did not name (e.g. the other rules about the same\n    behavior). Lines: `id | Requirement | name | score | shared items`.",
+    "description": "Requirements most closely related to one requirement, even without a direct link: those sharing a\n    component, decision or contract come first, then those sharing only a test file or area, weighted by how specific the shared item is.\n    Use it after neighbors to find siblings the issue did not name (e.g. the other rules about the same\n    behavior). Lines: `id | Requirement | name | score | shared items`.",
     "inputSchema": {
       "properties": {
         "id": {

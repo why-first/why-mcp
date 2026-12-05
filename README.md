@@ -10,7 +10,7 @@ It is experimental. It is one small executable that only reads your repositories
 
 | Tool | Use |
 |---|---|
-| `search` | Find artifacts by topic words. Word stems match, names rank first, and a `partial` mark says that only some terms matched. |
+| `search` | Find artifacts by topic words. Word stems match, results whose name holds all terms rank first, and a `partial` mark says that only some terms matched. |
 | `find_text` | Find a path, key or phrase in the artifacts and in the documentation that the repository lists. |
 | `get` | Read one artifact in full, with its relations. |
 | `neighbors` | Walk the relations around artifacts up to a depth, filtered by type, in both directions and across repositories. |

@@ -1,6 +1,6 @@
 //! The in-memory graph of each repository plus an SQLite FTS5 index (also in memory) for search.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use anyhow::Result;
 use rusqlite::Connection;
@@ -349,6 +349,7 @@ fn rank(
             Ok((key, row.get::<_, f64>(columns)?))
         })?;
         let mut hits: Vec<Hit> = Vec::new();
+        let in_name = names_matching_all(db, keys, terms)?;
         for row in rows {
             let (key, raw) = row?;
             if let Some(mut h) = make(&key, raw) {
@@ -359,8 +360,10 @@ fn rank(
             }
         }
         hits.sort_by(|a, b| {
-            b.score
-                .total_cmp(&a.score)
+            in_name
+                .contains(&b.key)
+                .cmp(&in_name.contains(&a.key))
+                .then_with(|| b.score.total_cmp(&a.score))
                 .then_with(|| a.s.id.cmp(&b.s.id))
         });
         let mut seen = BTreeSet::new();
@@ -397,6 +400,27 @@ fn rank(
         Ok((part.into_iter().take(limit).collect(), partial))
     };
     attempt().unwrap_or_default()
+}
+
+/// Keys whose name contains every term; they rank above incidental matches in other fields.
+fn names_matching_all(
+    db: &Connection,
+    keys: &str,
+    terms: &[String],
+) -> rusqlite::Result<HashSet<Vec<String>>> {
+    let columns = keys.split(',').count();
+    let all = terms
+        .iter()
+        .map(|t| format!("\"{t}\""))
+        .collect::<Vec<_>>()
+        .join(" AND ");
+    let mut stmt = db.prepare(&format!("SELECT {keys} FROM fts WHERE fts MATCH ?1"))?;
+    let rows = stmt.query_map([format!("name : ({all})")], |row| {
+        (0..columns)
+            .map(|i| row.get::<_, String>(i))
+            .collect::<rusqlite::Result<Vec<_>>>()
+    })?;
+    rows.collect()
 }
 
 /// A search hit for a graph node, a text-only document (type Doc) or - for a contract's own document or
@@ -913,9 +937,11 @@ impl View<'_> {
         {
             let theirs = facets(&n.id);
             let (mut score, mut why) = (0.0, Vec::new());
+            let mut structural = false;
             for (kind, items) in &mine {
                 if let Some(other) = theirs.get(kind) {
                     for shared in items.intersection(other) {
+                        structural |= *kind != "test";
                         score += weight(kind) * specificity(self.degree(shared));
                         why.push(shared.clone());
                     }
@@ -926,20 +952,23 @@ impl View<'_> {
                 why.push(format!("area {}", n.area));
             }
             if score != 0.0 {
-                rows.push(Related {
-                    s: Summary::of(n),
-                    score: round(score, 2),
-                    shares: why,
-                });
+                rows.push((
+                    structural,
+                    Related {
+                        s: Summary::of(n),
+                        score: round(score, 2),
+                        shares: why,
+                    },
+                ));
             }
         }
-        rows.sort_by(|a, b| {
-            b.score
-                .total_cmp(&a.score)
+        rows.sort_by(|(sa, a), (sb, b)| {
+            sb.cmp(sa)
+                .then_with(|| b.score.total_cmp(&a.score))
                 .then_with(|| a.s.id.cmp(&b.s.id))
         });
         rows.truncate(limit);
-        Some(rows)
+        Some(rows.into_iter().map(|(_, r)| r).collect())
     }
 
     /// Files of the components that realize a requirement.

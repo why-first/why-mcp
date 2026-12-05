@@ -128,3 +128,35 @@ fn files_are_attributed_to_their_component_and_tests_to_their_requirements() {
     );
     assert_eq!(own.unowned, ["src/unknown.rs"]);
 }
+
+// @verifies REQ-0008
+#[test]
+fn a_name_holding_all_terms_ranks_above_a_denser_body_match() {
+    let f = Fixture::new();
+    f.requirement(
+        1,
+        "Other",
+        "Repository list repository list repository list.",
+        "",
+    );
+    f.requirement(2, "Repository list page", "A page.", "");
+    let graph = f.graph();
+    let hits = graph
+        .view("demo")
+        .unwrap()
+        .search("repository list", "", 10);
+    assert_eq!(ids(&hits), ["REQ-0002", "REQ-0001"]);
+}
+
+// @verifies REQ-0008
+#[test]
+fn related_prefers_shared_structure_over_the_same_area() {
+    let f = Fixture::new();
+    f.requirement(1, "Base", "Base.", "decisions:\n- DEC-0001\n");
+    f.requirement(2, "Same area", "Area only.", "");
+    f.requirement(3, "Same decision", "Decision.", "decisions:\n- DEC-0001\n");
+    f.write("why/decisions/DEC-0001.yaml", DECISION);
+    let graph = f.graph();
+    let rows = graph.view("demo").unwrap().related("REQ-0001", 10).unwrap();
+    assert_eq!(rows[0].s.id, "REQ-0003");
+}
