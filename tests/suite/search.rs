@@ -160,3 +160,17 @@ fn related_prefers_shared_structure_over_the_same_area() {
     let rows = graph.view("demo").unwrap().related("REQ-0001", 10).unwrap();
     assert_eq!(rows[0].s.id, "REQ-0003");
 }
+
+// @verifies REQ-0009
+#[test]
+fn a_truncated_neighbor_list_says_how_many_were_left_out() {
+    use why_mcp::json::Json;
+    let f = connected();
+    let mut server = f.server();
+    let mut args = Json::obj();
+    args.set("repo", Json::str("demo"));
+    args.set("ids", Json::Arr(vec![Json::str("REQ-0001")]));
+    args.set("max_results", Json::count(1));
+    let text = server.call("neighbors", &args).unwrap().text();
+    assert!(text.contains("truncated: showing 1, 2 left out"), "{text}");
+}

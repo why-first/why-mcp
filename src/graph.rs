@@ -788,7 +788,7 @@ impl View<'_> {
         skipped.extend(
             counts
                 .iter()
-                .map(|(h, n)| format!("{h}: {n} requirements not listed, query it alone")),
+                .map(|(h, n)| format!("{h}: {n} requirements not listed (types=[\"Requirement\"] or expand_hubs=true lists them)")),
         );
         skipped.extend(cross_counts.iter().map(|(h, n)| {
             format!("{h}: {n} references from other repositories not listed, query it alone")

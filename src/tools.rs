@@ -772,12 +772,10 @@ fn merge_neighbors(
         } else {
             format!("{target}:")
         };
-        let qualify = |x: &str| {
-            if x.contains(':') {
-                x.to_string()
-            } else {
-                format!("{prefix}{x}")
-            }
+        let qualify = |x: &str| match x.split_once(':') {
+            Some((repo, bare)) if repo == own => bare.to_string(),
+            Some(_) => x.to_string(),
+            None => format!("{prefix}{x}"),
         };
         skipped.extend(hub_notes.iter().map(|n| format!("{prefix}{n}")));
         for (k, v) in &seen.items {
@@ -794,7 +792,7 @@ fn merge_neighbors(
             let item = Item {
                 seen: seen_item,
                 id: key.clone(),
-                xref: k.contains(':'),
+                xref: key.contains(':'),
             };
             match merged.iter_mut().find(|m| m.id == key) {
                 None => merged.push(item),
@@ -919,8 +917,9 @@ fn neighbors(view: &View, args: &Args) -> Output {
     );
     if total > shown.len() {
         head = format!(
-            "{head} (showing {}; narrow with types or raise max_results)",
-            shown.len()
+            "{head} (truncated: showing {}, {} left out; narrow with types or raise max_results)",
+            shown.len(),
+            total - shown.len()
         );
     }
     if !skipped.is_empty() {
