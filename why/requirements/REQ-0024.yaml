@@ -1,0 +1,6 @@
+id: REQ-0024
+name: Empty Text Search Points to All Repositories
+area: search
+description: >-
+  When find_text finds nothing in one repository while other repositories are served, the answer names that repository and points to repo="all"; with repo="all" and with any hit it adds no such note.
+rationale: An agent that gets 0 hits from its own repository would otherwise conclude that the term exists nowhere, although it may live in a sibling repository.

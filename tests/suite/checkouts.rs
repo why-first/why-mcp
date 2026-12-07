@@ -258,3 +258,63 @@ fn usage_and_feedback_count_every_checkout_for_the_alias() {
     assert_eq!(alias_of("demo@agent-1a2b3c"), "demo");
     assert_eq!(alias_of("demo"), "demo");
 }
+
+fn find_text(server: &mut Server, repo: &str, text: &str) -> String {
+    let mut args = Json::obj();
+    args.set("repo", Json::str(repo));
+    args.set("text", Json::str(text));
+    server
+        .call("find_text", &args)
+        .map_or_else(|e| format!("error: {e}"), |o| o.text())
+}
+
+// @verifies REQ-0024
+#[test]
+fn an_empty_text_search_in_one_repository_points_to_all() {
+    let dir = tempfile::tempdir().unwrap();
+    let one = checkout(
+        dir.path(),
+        "one",
+        "one",
+        "example-org/one",
+        "Alpha rule",
+        true,
+    );
+    let two = checkout(
+        dir.path(),
+        "two",
+        "two",
+        "example-org/two",
+        "Beta rule",
+        true,
+    );
+    let mut server = server_for(&format!(
+        "repos:\n  one: {{path: {}}}\n  two: {{path: {}}}\n",
+        one.display(),
+        two.display()
+    ));
+    let note = find_text(&mut server, "one", "Beta");
+    assert!(
+        note.contains("0 hits in one") && note.contains("repo=\"all\""),
+        "{note}"
+    );
+    assert!(!find_text(&mut server, "all", "Gamma").contains("repo=\"all\""));
+    assert!(find_text(&mut server, "all", "Beta").contains("two:DEC-0001"));
+    assert!(!find_text(&mut server, "one", "Alpha").contains("repo=\"all\""));
+}
+
+// @verifies REQ-0024
+#[test]
+fn an_empty_text_search_in_the_only_repository_adds_no_note() {
+    let dir = tempfile::tempdir().unwrap();
+    let one = checkout(
+        dir.path(),
+        "one",
+        "one",
+        "example-org/one",
+        "Alpha rule",
+        true,
+    );
+    let mut server = server_for(&format!("repos:\n  one: {{path: {}}}\n", one.display()));
+    assert_eq!(find_text(&mut server, "one", "Beta"), "0 hits");
+}

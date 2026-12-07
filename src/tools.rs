@@ -314,7 +314,15 @@ impl Server {
         };
         match name {
             "search" => Output::Text(search(&view, args)),
-            "find_text" => Output::Text(find_text(&view, args)),
+            "find_text" => {
+                let mut text = find_text(&view, args);
+                if text.starts_with("0 hits") && graph.repos().len() > 1 {
+                    text = format!(
+                        "0 hits in {repo}; other repositories are served, try repo=\"all\""
+                    );
+                }
+                Output::Text(text)
+            }
             "get" => Output::Data(get(&view, args)),
             "neighbors" => neighbors(&view, args),
             "related" => Output::Text(related(&view, args)),

@@ -33,7 +33,7 @@
   },
   {
     "name": "find_text",
-    "description": "Literal, case-insensitive substring search over the complete text of all artifacts and documents\n    (inside why/, including contract documents and schemas) and docs/ and README.md (type Doc). Use for paths,\n    file names, keys or phrases, e.g. to find every place that mentions `ruleset.toml`. repo=\"all\" searches every\n    served repository (ids become repo:ID). Output: one line per hit (`id | type | name`) with up to 3 snippets.",
+    "description": "Literal, case-insensitive substring search over the complete text of all artifacts and documents\n    (inside why/, including contract documents and schemas) and docs/ and README.md (type Doc). Use for paths,\n    file names, keys or phrases, e.g. to find every place that mentions `ruleset.toml`. repo=\"all\" searches every\n    served repository (ids become repo:ID). Output: one line per hit (`id | type | name`) with up to 3 snippets. With 0 hits in one repository while other repositories are served, the answer says so and points to repo=\"all\".",
     "inputSchema": {
       "properties": {
         "text": {
