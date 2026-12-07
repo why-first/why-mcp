@@ -42,10 +42,6 @@ run = [
   "basedpyright --warnings",
 ]
 
-[tasks.verify]
-description = "Run the deterministic checks used by CI"
-run = "GITHUB_REPOSITORY=why-first/why-mcp please run --at check --checks-only"
-
 [tasks.setup]
 description = "Fetch locked Cargo dependencies for CI and offline Git hooks"
 run = "cargo fetch --locked"
