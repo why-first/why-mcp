@@ -227,6 +227,8 @@ pub struct Related {
 pub struct Ownership {
     pub comps: Vec<Component>,
     pub unowned: Vec<String>,
+    /// For an unowned path: the components that own other files in the same folder.
+    pub folder_owners: BTreeMap<String, Vec<String>>,
     pub tests: Vec<(String, Vec<String>)>,
     pub artifacts: Vec<(String, Summary)>,
 }
@@ -860,17 +862,39 @@ impl View<'_> {
             .chain(tests.iter().map(|t| &t.0))
             .chain(artifacts.iter().map(|a| &a.0))
             .collect();
-        let unowned = paths
+        let unowned: Vec<String> = paths
             .iter()
             .filter(|p| !owned.contains(p))
             .cloned()
             .collect();
+        let folder_owners = self.folder_owners(&unowned);
         Ownership {
             comps,
             unowned,
+            folder_owners,
             tests,
             artifacts,
         }
+    }
+
+    fn folder_owners(&self, unowned: &[String]) -> BTreeMap<String, Vec<String>> {
+        let folder = |path: &str| path.rsplit_once('/').map_or("", |(dir, _)| dir).to_string();
+        let mut out = BTreeMap::new();
+        for path in unowned {
+            let dir = folder(path);
+            let owners: BTreeSet<&str> = self
+                .st
+                .nodes
+                .iter()
+                .filter(|n| n.kind == "Component")
+                .filter(|n| n.files.iter().flatten().any(|f| folder(f) == dir))
+                .map(|n| n.id.as_str())
+                .collect();
+            if !owners.is_empty() {
+                out.insert(path.clone(), owners.into_iter().map(String::from).collect());
+            }
+        }
+        out
     }
 
     /// Artifact types with their counts, in the order the types first occur.

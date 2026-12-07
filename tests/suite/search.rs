@@ -174,3 +174,23 @@ fn a_truncated_neighbor_list_says_how_many_were_left_out() {
     let text = server.call("neighbors", &args).unwrap().text();
     assert!(text.contains("truncated: showing 1, 2 left out"), "{text}");
 }
+
+// @verifies REQ-0010
+#[test]
+fn unowned_paths_name_the_components_owning_files_in_their_folder() {
+    let f = connected();
+    f.write(
+        "why/components/COMP-0002.yaml",
+        &COMPONENT
+            .replace("COMP-0001", "COMP-0002")
+            .replace("src/search.rs", "src/other.rs"),
+    );
+    let graph = f.graph();
+    let own = graph
+        .view("demo")
+        .unwrap()
+        .for_files(&["src/new.rs".into(), "docs/new.md".into()]);
+    assert_eq!(own.unowned, ["src/new.rs", "docs/new.md"]);
+    assert_eq!(own.folder_owners["src/new.rs"], ["COMP-0001", "COMP-0002"]);
+    assert!(!own.folder_owners.contains_key("docs/new.md"));
+}

@@ -1043,7 +1043,15 @@ fn for_files(view: &View, args: &Args) -> String {
         ));
     }
     if !own.unowned.is_empty() {
-        out.push(format!("no component owns: {}", own.unowned.join(", ")));
+        let listed: Vec<String> = own
+            .unowned
+            .iter()
+            .map(|p| match own.folder_owners.get(p) {
+                Some(ids) => format!("{p} (neighbors in same folder: {})", ids.join(", ")),
+                None => p.clone(),
+            })
+            .collect();
+        out.push(format!("no component owns: {}", listed.join(", ")));
     }
     if out.is_empty() {
         "no component owns these paths".into()
