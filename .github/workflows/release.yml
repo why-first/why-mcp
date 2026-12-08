@@ -69,7 +69,7 @@ jobs:
         with:
           install_args: python rust github:please-behave/cli
           experimental: true
-          version: 2026.11.16
+          version: 2026.12.0
       - name: Stamp planned release version before verification
         run: python3 .github/scripts/set-release-version.py "$EXPECTED_RELEASE_VERSION"
       - name: Fetch locked candidate dependencies
@@ -112,7 +112,7 @@ jobs:
         with:
           install_args: python node
           experimental: true
-          version: 2026.11.16
+          version: 2026.12.0
       - name: Verify complete release candidate evidence
         uses: christianpflugradt/repository-catalog/actions/release/evidence@22990a1663e959609c8cdbb085851cb0ce3a27da # updates/actions/release
         with:
