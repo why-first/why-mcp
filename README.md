@@ -198,7 +198,6 @@ The server records nothing by default. If you want to know whether it is worth k
 
 ```bash
 mise install && mise run setup    # tools and locked dependencies
-mise run test                     # unit and integration tests
 mise run format                   # rustfmt, Ruff and shfmt
 mise run build                    # the release executable in target/release
 ```

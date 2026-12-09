@@ -17,7 +17,7 @@
 ## Validation
 
 - Run `mise install` and `mise run setup`, then `mise exec -- please sync --yes` to install the Git hooks. Keep the hooks enabled.
-- Run `mise run test` for the tests and `mise run format` before committing. Run `mise run verify` for the deterministic CI checks.
+- Run focused tests for the code you change (`cargo test --locked <filter>`) and `mise run format` before committing; the pre-push hook runs the full suite. Run `mise run verify` for the deterministic CI checks.
 - Search results, neighbor lists and every other answer must keep their format: agents and the smoke test depend on it.
 - Renovate owns every pin, including the governor, the ruleset imports and the Rust toolchain.
 - Releases run on the shared machinery of repository-catalog. Never tag, publish or start the release workflow without the owner's explicit instruction.

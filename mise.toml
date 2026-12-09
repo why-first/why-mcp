@@ -25,10 +25,6 @@ gh = "2.106.0"
 description = "Build the native release executable"
 run = "cargo build --release --locked"
 
-[tasks.test]
-description = "Run the unit and integration tests"
-run = "cargo test --locked"
-
 [tasks.format]
 description = "Format Rust, Python and shell sources"
 run = ["cargo fmt --all", "ruff format", "git ls-files -z --cached --others --exclude-standard '*.sh' | xargs -0 -r shfmt -w"]
