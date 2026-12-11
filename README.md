@@ -1,5 +1,7 @@
 # Why MCP
 
+[![audit](https://github.com/why-first/why-mcp/actions/workflows/dependency-audit.yml/badge.svg?branch=main)](https://github.com/why-first/why-mcp/actions/workflows/dependency-audit.yml)
+
 **What and how are in the code. Y is not. This server lets coding agents find it.**
 
 Why MCP serves the [Why](https://github.com/why-first/why) of your repositories to coding agents over the Model Context Protocol: requirements, decisions, components and contracts as a graph with full-text search, so an agent finds what constrains a change before it makes the change.
