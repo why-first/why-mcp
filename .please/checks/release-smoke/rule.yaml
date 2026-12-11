@@ -4,8 +4,8 @@ value: A broken candidate is stopped at the release gate.
 conditions:
   - statement: The candidate executable passes the same scripted end-to-end flow as the native smoke test.
     rationale: The same behavior is expected of the shipped artifact as of the local build.
-  - statement: The Rule depends on no other Rule and uses its own copy of the smoke script.
-    rationale: The release gate runs independently and the built candidate is supplied by the release workflow.
+  - statement: The Rule runs tools/smoke.py, the same script as native-smoke, but depends on no other Rule.
+    rationale: One script keeps both flows identical, and the release workflow supplies the built candidate.
 success_criteria:
   - A deviation from the expected behavior fails.
   - A missing executable or any other technical failure is an ERROR.
