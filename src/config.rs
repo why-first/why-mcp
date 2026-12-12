@@ -20,6 +20,8 @@ pub struct Repo {
     pub alias: String,
     /// The source declared in why/repository.yaml, for example `github:owner/name`; empty when it does not say.
     pub source: String,
+    /// Glob patterns for product code; absent when why/repository.yaml does not declare them.
+    pub code: Option<Vec<String>>,
     /// Glob patterns for test files; empty means: detect by convention.
     pub tests: Vec<String>,
     /// Glob patterns for documentation; empty means: none.
@@ -188,7 +190,7 @@ impl Config {
     }
 }
 
-/// The repository's own why/repository.yaml is authoritative for where its tests and documentation live.
+/// The repository's own why/repository.yaml declares its code, tests and documentation.
 fn declared(mut repo: Repo) -> Repo {
     let file = fs::read_to_string(repo.root.join("why/repository.yaml"))
         .ok()
@@ -199,6 +201,7 @@ fn declared(mut repo: Repo) -> Repo {
             repo.alias = text("alias").to_string();
             repo.source = text("source").to_string();
         }
+        repo.code = strings(file.get("code"));
         if let Some(tests) = strings(file.get("tests")).filter(|t| !t.is_empty()) {
             repo.tests = tests;
         }

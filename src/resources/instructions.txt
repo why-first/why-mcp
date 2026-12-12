@@ -22,6 +22,7 @@ WHEN
   To tune hub_degree, read the relations count for each start artifact from neighbors.
 - Before and after changing code: for_files(repo, paths=[files you will touch / touched]) shows the owning
   components, their requirements and boundaries your change must respect, even if the issue names none.
+  For unowned paths it uses declared code patterns to say which paths to add to a component's files.
 - Planning: besides the IDs, call search(repo, query) once per design topic of the issue (each new command, flag,
   setting, file name, behavior). Requirements that conflict with a plan are often NOT linked to the IDs named.
 - No IDs in the issue: search(repo, query) first (all terms must match; a `partial` mark means only some matched),

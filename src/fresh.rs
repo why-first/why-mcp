@@ -70,7 +70,8 @@ impl Served {
                 .and_then(|loaded| State::build(loaded, load_texts(repo)))
                 .map(|state| state.with_hub_degree(repo.hub_degree))
             {
-                Ok(state) => {
+                Ok(mut state) => {
+                    state.code.clone_from(&repo.code);
                     log(&format!(
                         "{}: graph built, {} nodes, {} relationships",
                         repo.name,

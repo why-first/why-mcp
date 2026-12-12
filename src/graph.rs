@@ -44,6 +44,7 @@ pub struct State {
     text_index: HashMap<String, usize>,
     pub adj: HashMap<String, Vec<Adj>>,
     pub xout: HashMap<String, Vec<XOut>>,
+    pub code: Option<Vec<String>>,
     /// Beyond this many relations an artifact is a hub.
     pub hub_degree: usize,
     db: Connection,
@@ -114,6 +115,7 @@ impl State {
             text_index,
             adj,
             xout,
+            code: None,
             hub_degree: HUB_DEGREE,
             db,
         })

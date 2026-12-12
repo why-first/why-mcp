@@ -195,6 +195,56 @@ fn unowned_paths_name_the_components_owning_files_in_their_folder() {
     assert!(!own.folder_owners.contains_key("docs/new.md"));
 }
 
+// @verifies REQ-0010
+#[test]
+fn for_files_explains_unowned_paths_using_declared_code_patterns() {
+    use why_mcp::json::Json;
+
+    let f = connected();
+    f.write(
+        "why/components/COMP-0002.yaml",
+        &COMPONENT
+            .replace("COMP-0001", "COMP-0002")
+            .replace("src/search.rs", "src/other.rs\n- src/nested/existing.rs"),
+    );
+    let mut args = Json::obj();
+    args.set("repo", Json::str("demo"));
+    args.set(
+        "paths",
+        Json::Arr(
+            [
+                "src/new.rs",
+                "src/notes.md",
+                "src/nested/new.rs",
+                "src/new_dir/new.rs",
+            ]
+            .into_iter()
+            .map(Json::str)
+            .collect(),
+        ),
+    );
+    let mut server = f.server();
+    assert_eq!(
+        server.call("for_files", &args).unwrap().text(),
+        concat!(
+            "no component owns: src/new.rs (neighbors in same folder: COMP-0001, COMP-0002), ",
+            "src/notes.md (neighbors in same folder: COMP-0001, COMP-0002), ",
+            "src/nested/new.rs (neighbors in same folder: COMP-0002), src/new_dir/new.rs",
+        ),
+    );
+
+    f.declare(&[("tests", &["tests/**"]), ("code", &["src/**/*.rs"])]);
+    assert_eq!(
+        server.call("for_files", &args).unwrap().text(),
+        concat!(
+            "no component owns: src/new.rs (add to the files of one of these neighbors in the same folder: COMP-0001, COMP-0002), ",
+            "src/notes.md (outside the code patterns), ",
+            "src/nested/new.rs (add to the files of COMP-0002, a neighbor in the same folder), ",
+            "src/new_dir/new.rs (add to a component's files)",
+        ),
+    );
+}
+
 // @verifies REQ-0025
 #[test]
 fn neighbors_reports_the_relation_count_and_hub_status_of_a_start_artifact() {

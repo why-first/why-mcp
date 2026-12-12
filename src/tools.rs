@@ -1094,9 +1094,23 @@ fn for_files(view: &View, args: &Args) -> String {
         let listed: Vec<String> = own
             .unowned
             .iter()
-            .map(|p| match own.folder_owners.get(p) {
-                Some(ids) => format!("{p} (neighbors in same folder: {})", ids.join(", ")),
-                None => p.clone(),
+            .map(|p| {
+                let neighbors = own.folder_owners.get(p).map_or(&[][..], Vec::as_slice);
+                match &view.st.code {
+                    None if neighbors.is_empty() => p.clone(),
+                    None => format!("{p} (neighbors in same folder: {})", neighbors.join(", ")),
+                    Some(code) if !any_match(code, p) => {
+                        format!("{p} (outside the code patterns)")
+                    }
+                    Some(_) => match neighbors {
+                        [] => format!("{p} (add to a component's files)"),
+                        [id] => format!("{p} (add to the files of {id}, a neighbor in the same folder)"),
+                        _ => format!(
+                            "{p} (add to the files of one of these neighbors in the same folder: {})",
+                            neighbors.join(", ")
+                        ),
+                    },
+                }
             })
             .collect();
         out.push(format!("no component owns: {}", listed.join(", ")));

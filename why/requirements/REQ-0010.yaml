@@ -2,5 +2,8 @@ id: REQ-0010
 name: File Ownership
 area: graph
 description: >-
-  For a list of paths the server names the components that own them, the requirements the test files among them cite, and the paths that nobody owns, each with the components that own other files in the same folder.
+  For a list of paths the server names the components that own them, the requirements the test files among them cite, and the paths that nobody owns.
+  When why/repository.yaml declares code patterns, an unowned path that matches them should be added to a component's files, and the server suggests any components that own other files in the same folder.
+  It identifies other unowned paths as outside the code patterns.
+  Without declared code patterns it reports unowned paths with any same-folder components as a hint.
 rationale: An agent about to change files learns the responsibilities and requirements that apply.
