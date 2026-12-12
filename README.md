@@ -2,6 +2,8 @@
 
 [![build](https://github.com/why-first/why-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/why-first/why-mcp/actions/workflows/ci.yml) [![audit](https://github.com/why-first/why-mcp/actions/workflows/dependency-audit.yml/badge.svg?branch=main)](https://github.com/why-first/why-mcp/actions/workflows/dependency-audit.yml) [![release](https://img.shields.io/github/v/release/why-first/why-mcp?display_name=tag&sort=semver)](https://github.com/why-first/why-mcp/releases) [![license](https://img.shields.io/badge/license-Apache%202.0-3949ab.svg)](https://opensource.org/licenses/Apache-2.0)
 
+[![tests](https://christianpflugradt.github.io/badges-and-stuff/why-mcp/tests.svg)](https://christianpflugradt.github.io/badges-and-stuff/) [![coverage](https://christianpflugradt.github.io/badges-and-stuff/why-mcp/coverage.svg)](https://christianpflugradt.github.io/badges-and-stuff/) [![LOC](https://christianpflugradt.github.io/badges-and-stuff/why-mcp/loc.svg)](https://christianpflugradt.github.io/badges-and-stuff/)
+
 **What and how are in the code. Y is not. This server lets coding agents find it.**
 
 Why MCP serves the [Why](https://github.com/why-first/why) of your repositories to coding agents over the Model Context Protocol: requirements, decisions, components and contracts as a graph with full-text search, so an agent finds what constrains a change before it makes the change.

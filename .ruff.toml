@@ -25,6 +25,17 @@ ignore = [
   "S607",  # cargo is resolved from PATH on purpose.
   "BLE001", # A crash must exit with a technical error code, never with a FAIL verdict.
 ]
+# The unittest-based statistics tests assert and launch trusted processes.
+".github/scripts/test_write_*.py" = [
+  "S101", # Test assertions are the point of a test.
+  "PT018", # Combined conditions state one verdict each.
+  "S603", # The tests launch the trusted interpreter with controlled arguments.
+]
+# The metric writers are command line programs with a technical failure exit.
+".github/scripts/write-*-metrics.py" = [
+  "T201", # Printing the usage and errors is the interface of the script.
+  "BLE001", # A crash is a technical failure, never a FAIL verdict.
+]
 # The runner is a command line check with its own exit codes.
 ".please/checks/python-tests/run.py" = [
   "T201",   # The error on stderr is the interface of the check.
