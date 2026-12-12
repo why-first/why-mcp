@@ -197,6 +197,10 @@ Each repository becomes a graph in memory: nodes for requirements, decisions, co
 
 The server records nothing by default. If you want to know whether it is worth keeping for a project, set `telemetry: true` in `~/.why-mcp/why.yaml`: a usage log and a `feedback` tool for the agent then write to `~/.why-mcp/data`, and nothing is ever sent anywhere. `why-mcp web` shows the result at `/feedback` per repository: how often each tool was called, in how many sessions the server was used and how the agents rated it. If they do not use it or find it unhelpful, it only costs tokens and you can switch it off.
 
+## The feedback review skill
+
+[`skills/why-feedback-review`](skills/why-feedback-review/SKILL.md) helps you adjust the server to one repository from the feedback its agents left (see [Privacy and telemetry](#privacy-and-telemetry)). It reads `~/.why-mcp/data/feedback.jsonl`, takes only what concerns the repository you are in and what was recorded since your installed release, sets aside empty and repeated entries, and tells legitimate non-use (hooks, tooling, small repositories) from a real gap. For the rest it recommends one change per cause, which you confirm: `hub_degree` and the `code`, `tests` and `docs` patterns in `why/repository.yaml`, the instructions for the MCP in `AGENTS.md`, or a requirement, decision or component in `why/`. Defects of the server itself are only named, not handled. Copy or link the folder into the skills folder of your agent, for example `~/.claude/skills/`.
+
 ## Development
 
 ```bash

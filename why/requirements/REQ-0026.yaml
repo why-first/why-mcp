@@ -1,0 +1,8 @@
+id: REQ-0026
+name: Feedback Review Skill
+area: distribution
+description: >-
+  The repository ships a skill that reads the recorded feedback for one repository and proposes changes only to that repository's why/repository.yaml settings, its instructions for agents and its why/ content, each after the user confirms it, and sends nothing anywhere.
+rationale: Whether the server helps depends on the repository, so the people who use it can tune it for their repositories from what their agents reported, without changing the server.
+test_exemption: >-
+  The skill is instructions for an agent and has no behavior that a test can assert.
