@@ -759,6 +759,26 @@ fn neighbor_groups(view: &View, ids: &[String]) -> (Groups, Vec<String>) {
     (groups, notes)
 }
 
+fn neighbor_start_details(view: &View, groups: &Groups) -> Vec<(String, usize, bool)> {
+    let mut details = Vec::new();
+    for (repo, ids) in groups {
+        let Some(start_view) = view.g.view(repo) else {
+            continue;
+        };
+        for id in ids.iter().filter(|id| start_view.st.nodes.contains(id)) {
+            let relation_count = start_view.degree(id);
+            let hub = relation_count > start_view.st.hub_degree;
+            let id = if repo == view.repo {
+                id.clone()
+            } else {
+                format!("{repo}:{id}")
+            };
+            details.push((id, relation_count, hub));
+        }
+    }
+    details
+}
+
 /// The artifacts around the start ids over all repositories, and the hubs that were not expanded.
 fn merge_neighbors(
     view: &View,
@@ -865,6 +885,7 @@ fn neighbors(view: &View, args: &Args) -> Output {
             .as_ref()
             .is_some_and(|t| t.iter().any(|x| x == "Requirement"));
     let (groups, notes) = neighbor_groups(view, &ids);
+    let start_details = neighbor_start_details(view, &groups);
     let (merged, mut skipped) = merge_neighbors(view, &groups, depth, hubs_open);
     let mut res: Vec<Item> = merged
         .into_iter()
@@ -895,6 +916,21 @@ fn neighbors(view: &View, args: &Args) -> Output {
         out.set(
             "results",
             Json::Arr(shown.iter().map(|r| verbose_item(r)).collect()),
+        );
+        out.set(
+            "start_details",
+            Json::Arr(
+                start_details
+                    .into_iter()
+                    .map(|(id, relation_count, hub)| {
+                        let mut detail = Json::obj();
+                        detail.set("id", Json::str(id));
+                        detail.set("relation_count", Json::count(relation_count));
+                        detail.set("hub", Json::Bool(hub));
+                        detail
+                    })
+                    .collect(),
+            ),
         );
         return Output::Data(out);
     }
@@ -947,6 +983,10 @@ fn neighbors(view: &View, args: &Args) -> Output {
     }
     let mut all = vec![head];
     all.extend(notes);
+    all.extend(start_details.into_iter().map(|(id, relation_count, hub)| {
+        let marker = if hub { " (hub)" } else { "" };
+        format!("Start artifact {id} | relations: {relation_count}{marker}")
+    }));
     all.extend(lines);
     Output::Text(all.join("\n"))
 }

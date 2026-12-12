@@ -3,4 +3,5 @@ name: Hub Degree
 area: graph
 description: >-
   Where why/repository.yaml sets hub_degree, an artifact with more relations than that is a hub: neighbors does not expand it beyond the first step, and for_files lists of a component that is a hub only the requirements that name the asked files or that the tests among them cite, with the count of the others. Without the setting the default of 25 applies.
+  The neighbors tool reports each start artifact's local relation count in both directions and marks it as a hub when that count exceeds its repository's threshold.
 rationale: The size at which a component stops being specific differs between repositories, so a repository says where its hubs begin and a short list is not buried under every requirement of a large component.

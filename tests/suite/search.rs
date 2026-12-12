@@ -197,6 +197,55 @@ fn unowned_paths_name_the_components_owning_files_in_their_folder() {
 
 // @verifies REQ-0025
 #[test]
+fn neighbors_reports_the_relation_count_and_hub_status_of_a_start_artifact() {
+    use why_mcp::{json::Json, tools::Output};
+
+    let f = Fixture::new();
+    for (id, peer) in [("COMP-0001", "COMP-0002"), ("COMP-0002", "COMP-0001")] {
+        f.write(
+            &format!("why/components/{id}.yaml"),
+            &COMPONENT
+                .replace("COMP-0001", id)
+                .replace(
+                    "description: Indexing.",
+                    &format!("description: Indexing.\n  owner: {peer}"),
+                )
+                .replace("depends_on: []", &format!("depends_on:\n- {peer}")),
+        );
+    }
+    for (threshold, hub, marker) in [(3, true, " (hub)"), (4, false, ""), (5, false, "")] {
+        f.write(
+            "why/repository.yaml",
+            &format!("repository:\n  alias: demo\n  source: github:example-org/demo\nlinked: []\nhub_degree: {threshold}\n"),
+        );
+        let mut server = f.server();
+        let mut args = Json::obj();
+        args.set("repo", Json::str("demo"));
+        args.set("ids", Json::Arr(vec![Json::str("COMP-0001")]));
+        let text = server.call("neighbors", &args).unwrap().text();
+        assert!(text.contains("1 artifacts within depth 1"), "{text}");
+        assert!(text.contains("; +1 more"), "{text}");
+        assert!(
+            text.lines()
+                .any(|line| line == format!("Start artifact COMP-0001 | relations: 4{marker}")),
+            "{text}"
+        );
+
+        args.set("verbose", Json::Bool(true));
+        args.set("max_results", Json::count(0));
+        let Output::Data(data) = server.call("neighbors", &args).unwrap() else {
+            panic!("expected verbose JSON");
+        };
+        let details = data.get("start_details").unwrap().as_list().unwrap();
+        assert_eq!(details.len(), 1);
+        assert_eq!(details[0].get("id"), Some(&Json::str("COMP-0001")));
+        assert_eq!(details[0].get("relation_count"), Some(&Json::count(4)));
+        assert_eq!(details[0].get("hub"), Some(&Json::Bool(hub)));
+    }
+}
+
+// @verifies REQ-0025
+#[test]
 fn a_hub_names_only_the_requirements_that_concern_the_asked_files() {
     let f = Fixture::new();
     f.requirement(1, "Parsing", "Reads input in `src/parse.rs`.", "");

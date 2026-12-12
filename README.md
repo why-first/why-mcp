@@ -15,7 +15,7 @@ It is experimental. It is one small executable that only reads your repositories
 | `search` | Find artifacts by topic words. Word stems match, results whose name holds all terms rank first, and a `partial` mark says that only some terms matched. |
 | `find_text` | Find a path, key or phrase in the artifacts and in the documentation that the repository lists. With 0 hits in one repository while others are served, it points to `repo="all"`. |
 | `get` | Read one artifact in full, with its relations. |
-| `neighbors` | Walk the relations around artifacts up to a depth, filtered by type, in both directions and across repositories. |
+| `neighbors` | Report each start artifact's local relation count and hub status, and walk its relations up to a depth, filtered by type, in both directions and across repositories. |
 | `related` | Rank the requirements that share a component, decision, contract, test file or area with one requirement. |
 | `for_files` | Name the components that own the files you are about to change, the requirements they realize and the tests that cite them. |
 | `read_file` | Read a file inside `why/` or one that the repository lists as documentation or tests. |

@@ -25,7 +25,7 @@ With `telemetry: true` in `~/.why-mcp/why.yaml` the server writes one JSON objec
    A repository where most entries are legitimate "not used" needs no change: say that plainly.
 4. **Used.** For entries with `partly` or `yes`, or a `missed` or `comment`, find the causes that recur and sort each into one outcome:
    1. **Parameter** in `why/repository.yaml`:
-      - `for_files` or `neighbors` lists a hub with many requirements and no hint which matter: lower `hub_degree` (default 25). It counts relations, not requirements: every requirement, decision, dependency and delegation of a component counts, in both directions, so a component with 14 requirements has more. Measure it with `neighbors` on each component the findings name, count its relations, and set the value between the specific components and the ones listed in full. Say when you only estimate;
+      - `for_files` or `neighbors` lists a hub with many requirements and no hint which matter: lower `hub_degree` (default 25). Run `neighbors` on the components the findings name and read the `relations` field for each start artifact (`start_details[].relation_count` with `verbose=true`). Set the threshold so the components that should be listed in full stay at or below it and the ones that should be treated as hubs exceed it;
       - files reported as owned by no component, although a component covers them: add their folders to `code`;
       - tests or documentation that were not found: `tests`, `docs`.
    2. **Instruction** for agents in the repository's `AGENTS.md`: when the MCP is to be used and how, for example `search` first when an issue names no IDs, or that the `repo` argument is the absolute path of the working folder.
