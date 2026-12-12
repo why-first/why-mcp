@@ -9,7 +9,7 @@ use crate::config::{Config, Repo, expand};
 use crate::discovery::{Registry, alias_of, checkout_of, find_by_name, is_path};
 use crate::fresh::Served;
 use crate::glob::any_match;
-use crate::graph::{Graph, Hit, Seen, Summary, View};
+use crate::graph::{Graph, Hit, RelationCount, Seen, Summary, View};
 use crate::ingest::is_qref;
 use crate::json::{Json, float_text, round};
 use crate::telemetry::Telemetry;
@@ -724,6 +724,31 @@ struct Item {
     xref: bool,
 }
 
+const HUB_DISPLAY_MARGIN: usize = 5;
+
+fn visible_relation_count(view: &View, id: &str, kind: &str) -> Option<RelationCount> {
+    if !matches!(kind, "Component" | "ApiContract" | "Contract") {
+        return None;
+    }
+    let (owner, bare) = match id.split_once(':') {
+        Some((repo, bare)) => (view.g.view(repo)?, bare),
+        None => (*view, id),
+    };
+    let relations = owner.relation_count(bare);
+    (relations.count >= relations.limit.saturating_sub(HUB_DISPLAY_MARGIN)).then_some(relations)
+}
+
+fn relation_count_suffix(relations: Option<RelationCount>) -> String {
+    let Some(relations) = relations else {
+        return String::new();
+    };
+    let hub = if relations.is_hub() { ", a hub" } else { "" };
+    format!(
+        " | {} relations{hub} (limit {})",
+        relations.count, relations.limit
+    )
+}
+
 type Groups = Vec<(String, Vec<String>)>;
 
 /// The requested ids grouped by the repository that holds them, with a note for every redirection.
@@ -766,14 +791,13 @@ fn neighbor_start_details(view: &View, groups: &Groups) -> Vec<(String, usize, b
             continue;
         };
         for id in ids.iter().filter(|id| start_view.st.nodes.contains(id)) {
-            let relation_count = start_view.degree(id);
-            let hub = relation_count > start_view.st.hub_degree;
+            let relations = start_view.relation_count(id);
             let id = if repo == view.repo {
                 id.clone()
             } else {
                 format!("{repo}:{id}")
             };
-            details.push((id, relation_count, hub));
+            details.push((id, relations.count, relations.is_hub()));
         }
     }
     details
@@ -915,7 +939,7 @@ fn neighbors(view: &View, args: &Args) -> Output {
         out.set("total", Json::count(total));
         out.set(
             "results",
-            Json::Arr(shown.iter().map(|r| verbose_item(r)).collect()),
+            Json::Arr(shown.iter().map(|r| verbose_item(view, r)).collect()),
         );
         out.set(
             "start_details",
@@ -957,8 +981,9 @@ fn neighbors(view: &View, args: &Args) -> Output {
             id: r.id.clone(),
             ..r.seen.s.clone()
         };
+        let relations = relation_count_suffix(visible_relation_count(view, &r.id, &summary.kind));
         lines.push(format!(
-            "{} | d{} {}{extra}",
+            "{} | d{} {}{extra}{relations}",
             line(&summary),
             r.seen.distance,
             edges.iter().take(3).cloned().collect::<Vec<_>>().join("; ")
@@ -991,7 +1016,7 @@ fn neighbors(view: &View, args: &Args) -> Output {
     Output::Text(all.join("\n"))
 }
 
-fn verbose_item(r: &Item) -> Json {
+fn verbose_item(view: &View, r: &Item) -> Json {
     let mut o = Json::obj();
     o.set("distance", Json::count(r.seen.distance));
     o.set("via", Json::str(&r.seen.via));
@@ -1016,6 +1041,11 @@ fn verbose_item(r: &Item) -> Json {
     );
     o.set("id", Json::str(&r.id));
     o.set("xref", Json::Bool(r.xref));
+    if let Some(relations) = visible_relation_count(view, &r.id, &r.seen.s.kind) {
+        o.set("relation_count", Json::count(relations.count));
+        o.set("hub", Json::Bool(relations.is_hub()));
+        o.set("hub_limit", Json::count(relations.limit));
+    }
     o
 }
 
@@ -1053,8 +1083,9 @@ fn for_files(view: &View, args: &Args) -> String {
         out.push("this repository has no components yet, so file ownership is unknown".into());
     }
     for c in &own.comps {
+        let relations = relation_count_suffix(visible_relation_count(view, &c.id, "Component"));
         out.push(format!(
-            "{} | {} | files: {}",
+            "{} | {} | files: {}{relations}",
             c.id,
             c.name,
             c.files.join(", ")
@@ -1076,8 +1107,9 @@ fn for_files(view: &View, args: &Args) -> String {
         });
     }
     for (path, s) in &own.artifacts {
+        let relations = relation_count_suffix(visible_relation_count(view, &s.id, &s.kind));
         out.push(format!(
-            "{path} | file of {} | {} | {}",
+            "{path} | file of {} | {} | {}{relations}",
             s.id, s.kind, s.name
         ));
     }

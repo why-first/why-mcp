@@ -296,6 +296,75 @@ fn neighbors_reports_the_relation_count_and_hub_status_of_a_start_artifact() {
 
 // @verifies REQ-0025
 #[test]
+fn neighbors_and_for_files_show_relation_counts_near_the_hub_limit() {
+    use why_mcp::{json::Json, tools::Output};
+
+    let f = Fixture::new();
+    f.requirement(1, "Querying", "Reads input in `src/search.rs`.", "");
+    f.requirement(2, "Sorting", "Sorts results.", "");
+    f.write(
+        "why/components/COMP-0001.yaml",
+        &COMPONENT.replace("- REQ-0001\n", "- REQ-0001\n- REQ-0002\n"),
+    );
+    let mut neighbors = Json::obj();
+    neighbors.set("repo", Json::str("demo"));
+    neighbors.set("ids", Json::Arr(vec![Json::str("REQ-0001")]));
+    let mut files = Json::obj();
+    files.set("repo", Json::str("demo"));
+    files.set("paths", Json::Arr(vec![Json::str("src/search.rs")]));
+
+    for (limit, suffix) in [
+        (1, " | 2 relations, a hub (limit 1)"),
+        (2, " | 2 relations (limit 2)"),
+        (3, " | 2 relations (limit 3)"),
+        (7, " | 2 relations (limit 7)"),
+        (8, ""),
+    ] {
+        f.write(
+            "why/repository.yaml",
+            &format!("repository:\n  alias: demo\n  source: github:example-org/demo\nlinked: []\nhub_degree: {limit}\n"),
+        );
+        let mut server = f.server();
+        neighbors.set("verbose", Json::Bool(false));
+        let text = server.call("neighbors", &neighbors).unwrap().text();
+        let row = text
+            .lines()
+            .find(|line| line.starts_with("COMP-0001 |"))
+            .unwrap();
+        assert!(
+            row.ends_with(&format!("COMP-0001 -REALIZES-> REQ-0001{suffix}")),
+            "{row}"
+        );
+
+        let text = server.call("for_files", &files).unwrap().text();
+        assert_eq!(
+            text.lines().next().unwrap(),
+            format!("COMP-0001 | Search | files: src/search.rs{suffix}")
+        );
+
+        neighbors.set("verbose", Json::Bool(true));
+        let Output::Data(data) = server.call("neighbors", &neighbors).unwrap() else {
+            panic!("expected verbose JSON");
+        };
+        let row = &data.get("results").unwrap().as_list().unwrap()[0];
+        let shown = !suffix.is_empty();
+        assert_eq!(
+            row.get("relation_count").cloned(),
+            shown.then(|| Json::count(2))
+        );
+        assert_eq!(
+            row.get("hub").cloned(),
+            shown.then_some(Json::Bool(limit < 2))
+        );
+        assert_eq!(
+            row.get("hub_limit").cloned(),
+            shown.then(|| Json::count(limit))
+        );
+    }
+}
+
+// @verifies REQ-0025
+#[test]
 fn a_hub_names_only_the_requirements_that_concern_the_asked_files() {
     let f = Fixture::new();
     f.requirement(1, "Parsing", "Reads input in `src/parse.rs`.", "");

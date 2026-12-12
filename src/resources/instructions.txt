@@ -19,7 +19,8 @@ graph follows automatically; the server is read-only.
 WHEN
 - Planning or starting an issue: call neighbors(repo, ids=[every REQ/DEC/COMP/CON ID the issue names]) once, depth 1.
   Read the requirements and decisions it returns that the change touches; ignore the rest.
-  To tune hub_degree, read the relations count for each start artifact from neighbors.
+  To tune hub_degree, use the relation counts in neighbors and for_files. Both annotate returned
+  components and contracts within five relations below the limit, at the limit, or above it.
 - Before and after changing code: for_files(repo, paths=[files you will touch / touched]) shows the owning
   components, their requirements and boundaries your change must respect, even if the issue names none.
   For unowned paths it uses declared code patterns to say which paths to add to a component's files.

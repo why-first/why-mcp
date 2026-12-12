@@ -15,9 +15,9 @@ It is experimental. It is one small executable that only reads your repositories
 | `search` | Find artifacts by topic words. Word stems match, results whose name holds all terms rank first, and a `partial` mark says that only some terms matched. |
 | `find_text` | Find a path, key or phrase in the artifacts and in the documentation that the repository lists. With 0 hits in one repository while others are served, it points to `repo="all"`. |
 | `get` | Read one artifact in full, with its relations. |
-| `neighbors` | Report each start artifact's local relation count and hub status, and walk its relations up to a depth, filtered by type, in both directions and across repositories. |
+| `neighbors` | Walk an artifact's relations up to a depth, filtered by type, in both directions and across repositories. Show each start artifact's relation count and hub status, plus hub details for components and contracts near or above their limit. |
 | `related` | Rank the requirements that share a component, decision, contract, test file or area with one requirement. |
-| `for_files` | Name the components that own the files you are about to change, the requirements they realize and the tests that cite them. For unowned paths, use declared `code` patterns to show which need a component. |
+| `for_files` | Name file owners, the requirements they realize and the tests that cite them. Show hub details near or above the limit. For unowned paths, use declared `code` patterns to show which need a component. |
 | `read_file` | Read a file inside `why/` or one that the repository lists as documentation or tests. |
 | `reindex` | Force a rebuild. Normally unnecessary: changed files are detected on every call. |
 
@@ -184,6 +184,7 @@ docs:
 - `tests` lists the test files. A test cites a requirement with `@verifies REQ-NNNN` on a line of the file, in any comment syntax, and only files that cite a requirement become `Test` nodes. Without `tests`, files in a test directory or with a test file name are tried.
 - `docs` lists the Markdown that is searchable as documentation. Without it a repository has none, and `AGENTS.md` and `CLAUDE.md` in the root are never indexed.
 - `hub_degree` is the number of relations beyond which an artifact counts as a hub (default 25). `neighbors` does not expand a hub beyond the first step, and `for_files` lists of a component that is a hub only the requirements that name the files asked for or that the tests among them cite, with the count of the others. A repository whose components are mostly mid-sized sets it lower, for example `hub_degree: 12`.
+- Both tools show the local relation count and limit for returned components and contracts that are at most five relations below the limit or have reached it. The count includes incoming and outgoing local relations. A hub marker appears above the limit.
 - The repository file is described in the [Why specification](https://github.com/why-first/why/blob/main/spec/README.md#repository-file). `~/.why-mcp/why.yaml` can supply `docs` and `tests` for repositories that do not declare them.
 
 ## How it works

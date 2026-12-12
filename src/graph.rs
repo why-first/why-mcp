@@ -11,6 +11,17 @@ use crate::json::{Json, round};
 pub const HUB_DEGREE: usize = 25; // default; a repository can set its own hub_degree
 pub const START_HUB_DEGREE: usize = 12; // with several start ids, such a start lists no requirements, only a count
 
+pub(crate) struct RelationCount {
+    pub count: usize,
+    pub limit: usize,
+}
+
+impl RelationCount {
+    pub fn is_hub(&self) -> bool {
+        self.count > self.limit
+    }
+}
+
 fn rel_weight(rel: &str) -> f64 {
     match rel {
         "DECIDED_BY" | "SUPERSEDES" => 1.0,
@@ -500,6 +511,13 @@ impl View<'_> {
         self.st.adj.get(id).map_or(0, Vec::len)
     }
 
+    pub(crate) fn relation_count(&self, id: &str) -> RelationCount {
+        RelationCount {
+            count: self.degree(id),
+            limit: self.st.hub_degree,
+        }
+    }
+
     /// Search with word stems; name and description hits weigh more than rationale or other fields and
     /// documents rank below artifacts. Returns (hits, partial).
     #[must_use]
@@ -752,7 +770,7 @@ impl View<'_> {
             if !expand_hubs && d > 1 {
                 let hubs: BTreeSet<String> = frontier
                     .iter()
-                    .filter(|i| self.degree(i) > self.st.hub_degree)
+                    .filter(|i| self.relation_count(i).is_hub())
                     .cloned()
                     .collect();
                 skipped.extend(hubs.iter().cloned());
@@ -855,7 +873,9 @@ impl View<'_> {
                     .filter(|a| a.rel == "REALIZES" && a.outgoing)
                     .map(|a| a.other.clone())
                     .collect();
-                let relevant = (self.degree(&n.id) > self.st.hub_degree)
+                let relevant = self
+                    .relation_count(&n.id)
+                    .is_hub()
                     .then(|| self.relevant_requirements(&reqs, &mine, &tests));
                 comps.push(Component {
                     id: n.id.clone(),
