@@ -220,6 +220,62 @@ fn the_feedback_tool_exists_only_when_telemetry_is_on() {
     );
 }
 
+fn recording() -> (tempfile::TempDir, Server) {
+    let (_f, mut server) = served();
+    let dir = tempfile::tempdir().unwrap();
+    server.telemetry = why_mcp::telemetry::Telemetry::in_directory(true, dir.path().join("data"));
+    (dir, server)
+}
+
+fn feedback(server: &mut Server, fields: &[(&str, &str)]) -> String {
+    let args: Vec<(&str, Json)> = fields.iter().map(|(k, v)| (*k, Json::str(*v))).collect();
+    call(server, "feedback", &args)
+}
+
+// @verifies REQ-0013
+#[test]
+fn feedback_without_any_text_is_refused_with_what_to_add_and_not_recorded() {
+    let (dir, mut server) = recording();
+    for fields in [
+        vec![("issue", "#1"), ("helpful", "no")],
+        vec![("issue", "#1"), ("helpful", "yes"), ("comment", "  \n")],
+    ] {
+        let answer = feedback(&mut server, &fields);
+        assert!(
+            answer.starts_with("error:")
+                && answer.contains("comment")
+                && answer.contains("found_via_mcp")
+                && answer.contains("missed"),
+            "{answer}"
+        );
+    }
+    assert!(!dir.path().join("data/feedback.jsonl").exists());
+}
+
+// @verifies REQ-0013
+#[test]
+fn feedback_with_text_in_any_of_the_three_fields_is_recorded() {
+    let (dir, mut server) = recording();
+    for field in ["comment", "found_via_mcp", "missed"] {
+        let answer = feedback(
+            &mut server,
+            &[("issue", "#2"), ("helpful", "partly"), (field, "REQ-0001")],
+        );
+        assert!(answer.contains("recorded"), "{answer}");
+    }
+    let answer = feedback(
+        &mut server,
+        &[
+            ("issue", "#3"),
+            ("helpful", "no"),
+            ("comment", "Not used: hook work."),
+        ],
+    );
+    assert!(answer.contains("recorded"), "{answer}");
+    let text = fs::read_to_string(dir.path().join("data/feedback.jsonl")).unwrap();
+    assert_eq!(text.lines().count(), 4);
+}
+
 // @verifies REQ-0015
 #[test]
 fn an_unknown_repository_lists_the_served_ones_and_a_configured_one_without_why_says_so() {

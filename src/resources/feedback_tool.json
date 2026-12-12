@@ -1,8 +1,8 @@
 [
   {
     "name": "feedback",
-    "description": "Call ONCE after finishing a GitHub issue (or a comparable task) to evaluate this server.\nBe honest and concrete; criticism is the point. No flattery, no summary of your work.\n\nissue: the GitHub issue number, e.g. \"#59\" (always give it when you worked on an issue);\n  only without an issue a short task name.\nhelpful: one of \"yes\", \"partly\", \"no\" - did the graph speed you up or change what you did?\nfound_via_mcp: IDs of artifacts you used that you would probably NOT have found without it.\nmissed: IDs (or topics) that mattered for the task but the tools did not surface; how you found them.\ncomment: what was noisy, missing, too large or wrong; what you would change.",
-    "inputSchema": {
+    "description": "Call ONCE per finished GitHub issue (or comparable task) to evaluate this server; once for a batch of similar tasks, not once per repository.\nBe honest and concrete; criticism is the point. No flattery, no summary of your work.\n\nissue: the GitHub issue number, e.g. \"#59\" (always give it when you worked on an issue);\n  only without an issue a short task name.\nhelpful: one of \"yes\", \"partly\", \"no\". \"no\" means the graph was not used or changed nothing, whatever else went well; give the reason in comment. \"partly\" and \"yes\" (the graph sped you up or changed what you did) need found_via_mcp, missed or comment.\nfound_via_mcp: IDs of artifacts you used that you would probably NOT have found without it.\nmissed: IDs (or topics) that mattered for the task but the tools did not surface; how you found them.\ncomment: what was noisy, missing, too large or wrong; what you would change. An entry with no text in comment, found_via_mcp and missed is refused.",
+        "inputSchema": {
       "type": "object",
       "properties": {
         "issue": {

@@ -416,6 +416,12 @@ impl Server {
     }
 
     fn feedback(&self, args: &Args) -> String {
+        let has_text = ["comment", "found_via_mcp", "missed"]
+            .iter()
+            .any(|key| !args.string(key, "").trim().is_empty());
+        if !has_text {
+            return "error: feedback not recorded; add text in comment (for helpful=no, say why the graph was not used), found_via_mcp or missed".into();
+        }
         let issue = args.string("issue", "");
         let number: String = issue
             .chars()

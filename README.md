@@ -197,7 +197,7 @@ Each repository becomes a graph in memory: nodes for requirements, decisions, co
 
 ## Privacy and telemetry
 
-The server records nothing by default. If you want to know whether it is worth keeping for a project, set `telemetry: true` in `~/.why-mcp/why.yaml`: a usage log and a `feedback` tool for the agent then write to `~/.why-mcp/data`, and nothing is ever sent anywhere. `why-mcp web` shows the result at `/feedback` per repository: how often each tool was called, in how many sessions the server was used and how the agents rated it. If they do not use it or find it unhelpful, it only costs tokens and you can switch it off.
+The server records nothing by default. If you want to know whether it is worth keeping for a project, set `telemetry: true` in `~/.why-mcp/why.yaml`: a usage log and a `feedback` tool for the agent then write to `~/.why-mcp/data`, and nothing is ever sent anywhere. `why-mcp web` shows the result at `/feedback` per repository: how often each tool was called, in how many sessions the server was used and how the agents rated it. An agent reports once per finished issue, and once for a batch of similar tasks; `helpful: no` means the graph was not used or changed nothing, and the tool refuses an entry with no text in `comment`, `found_via_mcp` or `missed`. If they do not use it or find it unhelpful, it only costs tokens and you can switch it off.
 
 ## The feedback review skill
 
