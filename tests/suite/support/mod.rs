@@ -72,7 +72,9 @@ impl Fixture {
 
     pub fn graph(&self) -> Graph {
         let repo = self.repo();
-        let state = State::build(ingest::load(&repo).unwrap(), ingest::load_texts(&repo)).unwrap();
+        let state = State::build(ingest::load(&repo).unwrap(), ingest::load_texts(&repo))
+            .unwrap()
+            .with_hub_degree(repo.hub_degree);
         Graph::new([("demo".to_string(), state)].into_iter().collect()).unwrap()
     }
 

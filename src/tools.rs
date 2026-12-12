@@ -1021,11 +1021,19 @@ fn for_files(view: &View, args: &Args) -> String {
         ));
         let mut reqs = c.reqs.clone();
         reqs.sort();
-        out.push(format!(
-            "    requirements ({}): {}",
-            reqs.len(),
-            reqs.join(" ")
-        ));
+        out.push(match &c.relevant {
+            None => format!("    requirements ({}): {}", reqs.len(), reqs.join(" ")),
+            Some(relevant) if relevant.is_empty() => format!(
+                "    requirements ({}, a hub): none names these files; narrow down with search",
+                reqs.len()
+            ),
+            Some(relevant) => format!(
+                "    requirements ({}, a hub): {} name these files: {}; the others are not listed, narrow down with search",
+                reqs.len(),
+                relevant.len(),
+                relevant.join(" ")
+            ),
+        });
     }
     for (path, s) in &own.artifacts {
         out.push(format!(

@@ -182,6 +182,7 @@ docs:
 
 - `tests` lists the test files. A test cites a requirement with `@verifies REQ-NNNN` on a line of the file, in any comment syntax, and only files that cite a requirement become `Test` nodes. Without `tests`, files in a test directory or with a test file name are tried.
 - `docs` lists the Markdown that is searchable as documentation. Without it a repository has none, and `AGENTS.md` and `CLAUDE.md` in the root are never indexed.
+- `hub_degree` is the number of relations beyond which an artifact counts as a hub (default 25). `neighbors` does not expand a hub beyond the first step, and `for_files` lists of a component that is a hub only the requirements that name the files asked for or that the tests among them cite, with the count of the others. A repository whose components are mostly mid-sized sets it lower, for example `hub_degree: 12`.
 - The repository file is described in the [Why specification](https://github.com/why-first/why/blob/main/spec/README.md#repository-file). `~/.why-mcp/why.yaml` can supply `docs` and `tests` for repositories that do not declare them.
 
 ## How it works

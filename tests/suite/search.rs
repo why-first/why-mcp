@@ -194,3 +194,49 @@ fn unowned_paths_name_the_components_owning_files_in_their_folder() {
     assert_eq!(own.folder_owners["src/new.rs"], ["COMP-0001", "COMP-0002"]);
     assert!(!own.folder_owners.contains_key("docs/new.md"));
 }
+
+// @verifies REQ-0025
+#[test]
+fn a_hub_names_only_the_requirements_that_concern_the_asked_files() {
+    let f = Fixture::new();
+    f.requirement(1, "Parsing", "Reads input in `src/parse.rs`.", "");
+    f.requirement(2, "Other", "Unrelated behavior.", "");
+    f.requirement(3, "Another", "More unrelated behavior.", "");
+    f.write(
+        "why/components/COMP-0001.yaml",
+        &COMPONENT
+            .replace("src/search.rs", "src/parse.rs")
+            .replace("- REQ-0001\n", "- REQ-0001\n- REQ-0002\n- REQ-0003\n"),
+    );
+    f.write(
+        "why/repository.yaml",
+        "repository:\n  alias: demo\n  source: github:example-org/demo\nlinked: []\nhub_degree: 2\n",
+    );
+    let graph = f.graph();
+    let own = graph
+        .view("demo")
+        .unwrap()
+        .for_files(&["src/parse.rs".into()]);
+    assert_eq!(own.comps[0].reqs.len(), 3);
+    assert_eq!(own.comps[0].relevant, Some(vec!["REQ-0001".to_string()]));
+}
+
+// @verifies REQ-0025
+#[test]
+fn without_a_declared_hub_degree_a_component_lists_all_its_requirements() {
+    let f = Fixture::new();
+    f.requirement(1, "Parsing", "Reads input in `src/parse.rs`.", "");
+    f.requirement(2, "Other", "Unrelated behavior.", "");
+    f.write(
+        "why/components/COMP-0001.yaml",
+        &COMPONENT
+            .replace("src/search.rs", "src/parse.rs")
+            .replace("- REQ-0001\n", "- REQ-0001\n- REQ-0002\n"),
+    );
+    let graph = f.graph();
+    let own = graph
+        .view("demo")
+        .unwrap()
+        .for_files(&["src/parse.rs".into()]);
+    assert_eq!(own.comps[0].relevant, None);
+}

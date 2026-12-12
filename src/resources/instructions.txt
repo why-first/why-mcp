@@ -42,6 +42,8 @@ HOW
   one other repository that has it (or listed); write it qualified (why:DEC-0015) to be exact.
 - Prefer depth 1; use depth 2 only when depth 1 misses something. Filter with types=["Requirement"] etc.
   Components and large contracts are hubs: query them with their own id instead of expanding through them.
+  for_files lists of a hub only the requirements that name your files, with a count of the others: narrow down
+  with search and the subject of your change.
 - Do not load every returned artifact. Distant ones (depth 2+) rarely matter; skip them unless the task needs them.
 - A requirement or decision you found through the graph still has to be checked against the actual files.
 

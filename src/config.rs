@@ -26,6 +26,8 @@ pub struct Repo {
     pub docs: Vec<String>,
     /// Dot directories that are read too.
     pub hidden_dirs: Vec<String>,
+    /// The number of relations beyond which an artifact is a hub, as declared in why/repository.yaml.
+    pub hub_degree: Option<usize>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -203,6 +205,10 @@ fn declared(mut repo: Repo) -> Repo {
         if let Some(docs) = strings(file.get("docs")) {
             repo.docs = docs;
         }
+        repo.hub_degree = match file.get("hub_degree") {
+            Some(Json::Int(n)) if *n >= 1 => usize::try_from(*n).ok(),
+            _ => None,
+        };
     }
     let mut hidden: Vec<String> = repo.hidden_dirs.clone();
     for pattern in repo.tests.iter().chain(&repo.docs) {
@@ -259,6 +265,21 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let repo = repository(dir.path(), "tests: ['.checks/**/test_*.py']\n");
         assert!(repo.hidden_dirs.contains(&".checks".to_string()));
+    }
+
+    #[test]
+    fn only_a_positive_integer_sets_the_hub_degree() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            repository(dir.path(), "hub_degree: 12\n").hub_degree,
+            Some(12)
+        );
+        assert_eq!(repository(dir.path(), "hub_degree: 0\n").hub_degree, None);
+        assert_eq!(
+            repository(dir.path(), "hub_degree: many\n").hub_degree,
+            None
+        );
+        assert_eq!(repository(dir.path(), "tests: [a/**]\n").hub_degree, None);
     }
 
     #[test]

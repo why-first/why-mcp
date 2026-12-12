@@ -66,7 +66,10 @@ impl Served {
                     continue;
                 }
             }
-            match load(repo).and_then(|loaded| State::build(loaded, load_texts(repo))) {
+            match load(repo)
+                .and_then(|loaded| State::build(loaded, load_texts(repo)))
+                .map(|state| state.with_hub_degree(repo.hub_degree))
+            {
                 Ok(state) => {
                     log(&format!(
                         "{}: graph built, {} nodes, {} relationships",

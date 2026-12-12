@@ -8,7 +8,7 @@ use rusqlite::Connection;
 use crate::ingest::{Loaded, Node};
 use crate::json::{Json, round};
 
-pub const HUB_DEGREE: usize = 25; // not expanded beyond the first step
+pub const HUB_DEGREE: usize = 25; // default; a repository can set its own hub_degree
 pub const START_HUB_DEGREE: usize = 12; // with several start ids, such a start lists no requirements, only a count
 
 fn rel_weight(rel: &str) -> f64 {
@@ -44,6 +44,8 @@ pub struct State {
     text_index: HashMap<String, usize>,
     pub adj: HashMap<String, Vec<Adj>>,
     pub xout: HashMap<String, Vec<XOut>>,
+    /// Beyond this many relations an artifact is a hub.
+    pub hub_degree: usize,
     db: Connection,
 }
 
@@ -112,8 +114,16 @@ impl State {
             text_index,
             adj,
             xout,
+            hub_degree: HUB_DEGREE,
             db,
         })
+    }
+
+    /// The hub degree the repository declares; without one the default stays.
+    #[must_use]
+    pub fn with_hub_degree(mut self, declared: Option<usize>) -> State {
+        self.hub_degree = declared.unwrap_or(HUB_DEGREE);
+        self
     }
 
     fn text(&self, path: &str) -> Option<&(String, String, String)> {
@@ -216,6 +226,8 @@ pub struct Component {
     pub name: String,
     pub files: Vec<String>,
     pub reqs: Vec<String>,
+    /// For a hub: the requirements that name one of the files or are cited by one of the test files asked for.
+    pub relevant: Option<Vec<String>>,
 }
 
 pub struct Related {
@@ -705,7 +717,7 @@ impl View<'_> {
 
     /// Shortest distance (and one parent edge) for every artifact within `depth` of ids.
     ///
-    /// With `expand_hubs=false`, artifacts with more than `HUB_DEGREE` relations are returned but not expanded
+    /// With `expand_hubs=false`, artifacts with more than `hub_degree` relations are returned but not expanded
     /// further, and when several start ids are given a hub among them only contributes its non-requirement
     /// neighbors (a note with the count goes to the second value).
     #[must_use]
@@ -718,18 +730,19 @@ impl View<'_> {
         }
         let mut frontier: BTreeSet<String> = ids.iter().cloned().collect();
         let mut skipped: Vec<String> = Vec::new();
+        let start_hub_degree = START_HUB_DEGREE.min(self.st.hub_degree);
         let (mut start_hubs, mut cross_hubs) = (BTreeSet::new(), BTreeSet::new());
         let (mut counts, mut cross_counts): (BTreeMap<String, usize>, BTreeMap<String, usize>) =
             (BTreeMap::new(), BTreeMap::new());
         if !expand_hubs && ids.len() > 1 {
             start_hubs = ids
                 .iter()
-                .filter(|i| self.degree(i) > START_HUB_DEGREE)
+                .filter(|i| self.degree(i) > start_hub_degree)
                 .cloned()
                 .collect();
             cross_hubs = ids
                 .iter()
-                .filter(|i| self.xin_count(i) > START_HUB_DEGREE)
+                .filter(|i| self.xin_count(i) > start_hub_degree)
                 .cloned()
                 .collect();
         }
@@ -737,7 +750,7 @@ impl View<'_> {
             if !expand_hubs && d > 1 {
                 let hubs: BTreeSet<String> = frontier
                     .iter()
-                    .filter(|i| self.degree(i) > HUB_DEGREE)
+                    .filter(|i| self.degree(i) > self.st.hub_degree)
                     .cloned()
                     .collect();
                 skipped.extend(hubs.iter().cloned());
@@ -802,6 +815,22 @@ impl View<'_> {
     /// paths, and the paths nobody owns.
     #[must_use]
     pub fn for_files(&self, paths: &[String]) -> Ownership {
+        let mut sorted: Vec<&String> = paths.iter().collect();
+        sorted.sort();
+        let tests: Vec<(String, Vec<String>)> = sorted
+            .iter()
+            .filter(|p| self.st.nodes.get(p).is_some_and(|n| n.kind == "Test"))
+            .map(|p| {
+                (
+                    (*p).clone(),
+                    self.st.adj[p.as_str()]
+                        .iter()
+                        .filter(|a| a.rel == "VERIFIES" && a.outgoing)
+                        .map(|a| a.other.clone())
+                        .collect(),
+                )
+            })
+            .collect();
         let mut components: Vec<&Node> = self
             .st
             .nodes
@@ -819,35 +848,22 @@ impl View<'_> {
                 .cloned()
                 .collect();
             if !mine.is_empty() {
-                let reqs = self.st.adj[&n.id]
+                let reqs: Vec<String> = self.st.adj[&n.id]
                     .iter()
                     .filter(|a| a.rel == "REALIZES" && a.outgoing)
                     .map(|a| a.other.clone())
                     .collect();
+                let relevant = (self.degree(&n.id) > self.st.hub_degree)
+                    .then(|| self.relevant_requirements(&reqs, &mine, &tests));
                 comps.push(Component {
                     id: n.id.clone(),
                     name: n.name.clone(),
                     files: mine,
                     reqs,
+                    relevant,
                 });
             }
         }
-        let mut sorted: Vec<&String> = paths.iter().collect();
-        sorted.sort();
-        let tests: Vec<(String, Vec<String>)> = sorted
-            .iter()
-            .filter(|p| self.st.nodes.get(p).is_some_and(|n| n.kind == "Test"))
-            .map(|p| {
-                (
-                    (*p).clone(),
-                    self.st.adj[p.as_str()]
-                        .iter()
-                        .filter(|a| a.rel == "VERIFIES" && a.outgoing)
-                        .map(|a| a.other.clone())
-                        .collect(),
-                )
-            })
-            .collect();
         let mut artifacts = Vec::new();
         for p in paths {
             for n in self.st.nodes.iter() {
@@ -875,6 +891,34 @@ impl View<'_> {
             tests,
             artifacts,
         }
+    }
+
+    /// Of the requirements of a hub, those that name one of the files (by path or file name) or that a test
+    /// file asked for cites.
+    fn relevant_requirements(
+        &self,
+        reqs: &[String],
+        files: &[String],
+        tests: &[(String, Vec<String>)],
+    ) -> Vec<String> {
+        let names: Vec<&str> = files
+            .iter()
+            .flat_map(|f| [f.as_str(), f.rsplit('/').next().unwrap_or(f)])
+            .collect();
+        let mut out: Vec<String> = reqs
+            .iter()
+            .filter(|id| {
+                tests.iter().any(|(_, cited)| cited.contains(id))
+                    || self
+                        .st
+                        .nodes
+                        .get(id)
+                        .is_some_and(|n| names.iter().any(|name| n.text.contains(name)))
+            })
+            .cloned()
+            .collect();
+        out.sort();
+        out
     }
 
     fn folder_owners(&self, unowned: &[String]) -> BTreeMap<String, Vec<String>> {
@@ -1010,6 +1054,7 @@ impl View<'_> {
                 name: n.name.clone(),
                 files: n.files.clone().unwrap_or_default(),
                 reqs: Vec::new(),
+                relevant: None,
             })
             .collect()
     }
