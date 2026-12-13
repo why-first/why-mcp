@@ -1,3 +1,6 @@
+kind = "please-behave/rule"
+format = 2
+
 id = "native-smoke"
 version = "1.1"
 name = "Native smoke test"
@@ -19,6 +22,6 @@ changed_files = [
   ".cargo/**",
   "mise.toml",
   "tools/smoke.py",
-  ".please/checks/native-build/**",
-  ".please/checks/native-smoke/**",
+  ".please/rules/checks/native-build/**",
+  ".please/rules/checks/native-smoke/**",
 ]

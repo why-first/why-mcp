@@ -37,7 +37,7 @@ ignore = [
   "BLE001", # A crash is a technical failure, never a FAIL verdict.
 ]
 # The runner is a command line check with its own exit codes.
-".please/checks/python-tests/run.py" = [
+".please/rules/checks/python-tests/run.py" = [
   "T201",   # The error on stderr is the interface of the check.
   "BLE001", # A crash must exit with a technical error code, never with a FAIL verdict.
 ]
