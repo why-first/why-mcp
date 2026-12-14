@@ -213,7 +213,7 @@ mise run format                   # rustfmt, Ruff and shfmt
 mise run build                    # the release executable in target/release
 ```
 
-The Why of this repository is in [`why/`](why/README.md): requirements, decisions and components, checked by the [Why ruleset](https://github.com/christianpflugradt/repository-catalog/blob/main/docs/why.md).
+The Why of this repository is in [`why/`](why/README.md): requirements, decisions and components, checked by the [Why ruleset](https://github.com/why-first/why-rules).
 
 ## License
 

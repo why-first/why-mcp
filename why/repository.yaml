@@ -4,6 +4,8 @@ repository:
 linked:
   - alias: why-spec
     source: github:why-first/why
+  - alias: why-rules
+    source: github:why-first/why-rules
 code:
   - src/**
 tests:
