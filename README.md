@@ -29,30 +29,32 @@ Every tool takes `repo`: the absolute path of the folder you work in, or the nam
 
 Why MCP is one native executable without dependencies for macOS and Linux (Apple Silicon and Intel, x86-64 and ARM64). There is no Windows build.
 
-1. Install it with [Homebrew](https://brew.sh) from the [Why First tap](https://github.com/why-first/homebrew-tap):
+1. Install the executable in one of these ways, the first that fits your machine:
+
+   **With [Homebrew](https://brew.sh)** from the [Why First tap](https://github.com/why-first/homebrew-tap), on macOS and Linux:
 
    ```bash
    brew install why-first/tap/why-mcp
    ```
 
-   `brew upgrade` brings new releases. Homebrew does not quarantine the executable, so macOS runs it right away. The executable is `$(brew --prefix)/bin/why-mcp`, for example `/opt/homebrew/bin/why-mcp`, and stays at that path across upgrades; `why.example.yaml` lies in `$(brew --prefix)/share/why-mcp/`.
+   `brew upgrade` brings new releases. Homebrew does not quarantine the executable, so macOS runs it right away. The executable is `$(brew --prefix)/bin/why-mcp`, for example `/opt/homebrew/bin/why-mcp`, and stays at that path across upgrades. `why.example.yaml` lies in `$(brew --prefix)/share/why-mcp/`.
 
-   Without Homebrew, download the archive for your platform from the [latest release](https://github.com/why-first/why-mcp/releases/latest): `why-mcp-vX.Y.Z-aarch64-apple-darwin.tar.gz`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu`. Check it against `SHA256SUMS`, unpack it and put `why-mcp` where you keep programs, for example `~/.local/bin`.
-
-   ```bash
-   tar -xzf why-mcp-v0.1.0-aarch64-apple-darwin.tar.gz
-   install -m 755 why-mcp-v0.1.0-aarch64-apple-darwin/why-mcp ~/.local/bin/
-   ```
-
-   The macOS executable is not notarized yet. If macOS blocks it, remove the quarantine mark once: `xattr -d com.apple.quarantine ~/.local/bin/why-mcp`.
-
-   With [mise](https://mise.jdx.dev) you can install a release and pin its version instead. mise picks the archive for your platform from the release:
+   **With [mise](https://mise.jdx.dev)**, which picks the archive for your platform from the release and pins its version:
 
    ```bash
-   mise use --global github:why-first/why-mcp@0.1.0
+   mise use --global github:why-first/why-mcp@0.5.0
    ```
 
    Change the pinned version to update. Register the shim `~/.local/share/mise/shims/why-mcp` in step 3, so that the registration survives updates. `why.example.yaml` is then not on your machine: copy it from this repository.
+
+   **Manually** from the [latest release](https://github.com/why-first/why-mcp/releases/latest): download the archive for your platform, `why-mcp-vX.Y.Z-aarch64-apple-darwin.tar.gz`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu`. Check it against `SHA256SUMS`, unpack it and put `why-mcp` where you keep programs, for example `~/.local/bin`.
+
+   ```bash
+   tar -xzf why-mcp-v0.5.0-aarch64-apple-darwin.tar.gz
+   install -m 755 why-mcp-v0.5.0-aarch64-apple-darwin/why-mcp ~/.local/bin/
+   ```
+
+   The macOS executable is not notarized yet. If macOS blocks it, remove the quarantine mark once: `xattr -d com.apple.quarantine ~/.local/bin/why-mcp`. To build it yourself instead, `cargo build --release` produces `target/release/why-mcp`.
 
 2. Create your configuration. `~/.why-mcp` holds everything that belongs to your machine: `why.yaml` and, if you turn the telemetry on, the recorded `data/`. Set `WHY_MCP_HOME` to use another place. The archive contains `why.example.yaml` to start from; this is what it looks like:
 
@@ -73,9 +75,7 @@ Why MCP is one native executable without dependencies for macOS and Linux (Apple
 
    A repository is served when it has a `why/repository.yaml`. It is found below `roots` (to a depth of three folders, without dot, `node_modules`, `target`, `dist` and `build` folders), or listed in `repos`, or asked for by its folder: an agent that passes the path of its working folder as `repo` gets that checkout even when it is not under a root, as in a new clone or a Git worktree. When a session starts inside a checkout and a tool names that repository, that checkout is read. Further checkouts of a repository count for its alias in the usage log and feedback and stay out of searches across repositories.
 
-3. Register the server with your agent. The command is always the path to the executable, without arguments. With Homebrew that is `$(brew --prefix)/bin/why-mcp`; the examples below use `~/.local/bin`.
-
-To build it yourself instead: `cargo build --release` produces `target/release/why-mcp`.
+3. Register the server with your agent. The command is always the path to the executable, without arguments: `$(brew --prefix)/bin/why-mcp` with Homebrew, the mise shim with mise. The examples below use `~/.local/bin`.
 
 ### Claude Code
 
