@@ -39,6 +39,14 @@ Why MCP is one native executable without dependencies for macOS and Linux (Apple
 
    `brew upgrade` brings new releases. Homebrew does not quarantine the executable, so macOS runs it right away. The executable is `$(brew --prefix)/bin/why-mcp`, for example `/opt/homebrew/bin/why-mcp`, and stays at that path across upgrades. `why.example.yaml` lies in `$(brew --prefix)/share/why-mcp/`.
 
+   **With [Nix](https://nixos.org)** from the [Why First packages](https://github.com/why-first/packages) flake, on macOS and Linux:
+
+   ```bash
+   nix profile install github:why-first/packages#why-mcp
+   ```
+
+   In your own flake, add `github:why-first/packages` as an input and use its `packages.${system}.why-mcp`. `why.example.yaml` lies in `share/why-mcp/` of the package.
+
    **With [mise](https://mise.jdx.dev)**, which picks the archive for your platform from the release and pins its version:
 
    ```bash
@@ -75,9 +83,18 @@ Why MCP is one native executable without dependencies for macOS and Linux (Apple
 
    A repository is served when it has a `why/repository.yaml`. It is found below `roots` (to a depth of three folders, without dot, `node_modules`, `target`, `dist` and `build` folders), or listed in `repos`, or asked for by its folder: an agent that passes the path of its working folder as `repo` gets that checkout even when it is not under a root, as in a new clone or a Git worktree. When a session starts inside a checkout and a tool names that repository, that checkout is read. Further checkouts of a repository count for its alias in the usage log and feedback and stay out of searches across repositories.
 
-3. Register the server with your agent. The command is always the path to the executable, without arguments: `$(brew --prefix)/bin/why-mcp` with Homebrew, the mise shim with mise. The examples below use `~/.local/bin`.
+3. Register the server with your agent. The command is always the path to the executable, without arguments: `$(brew --prefix)/bin/why-mcp` with Homebrew, `~/.nix-profile/bin/why-mcp` with a Nix profile, the mise shim with mise. The examples below use `~/.local/bin`.
 
 ### Claude Code
+
+Install the plugin from the [Why First marketplace](https://github.com/why-first/packages). It registers the server as `why` and brings the [review skill](#the-feedback-review-skill); it starts `why-mcp` from the `PATH` Claude Code sees:
+
+```text
+/plugin marketplace add why-first/packages
+/plugin install why-mcp@why-first
+```
+
+Or register the server by hand, without the skill:
 
 ```bash
 claude mcp add --scope user why -- ~/.local/bin/why-mcp

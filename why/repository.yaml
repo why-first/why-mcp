@@ -8,6 +8,8 @@ linked:
     source: github:why-first/why-rules
   - alias: homebrew-tap
     source: github:why-first/homebrew-tap
+  - alias: packages
+    source: github:why-first/packages
 code:
   - src/**
 tests:
