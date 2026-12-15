@@ -6,6 +6,8 @@ linked:
     source: github:why-first/why
   - alias: why-rules
     source: github:why-first/why-rules
+  - alias: homebrew-tap
+    source: github:why-first/homebrew-tap
 code:
   - src/**
 tests:
