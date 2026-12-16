@@ -29,7 +29,7 @@ Every tool takes `repo`: the absolute path of the folder you work in, or the nam
 
 Why MCP is one native executable without dependencies for macOS and Linux (Apple Silicon and Intel, x86-64 and ARM64). There is no Windows build.
 
-1. Install the executable in one of these ways, the first that fits your machine:
+1. Install the executable in one of these ways, the first that fits your machine. With the Claude Code plugin, skip this step: the plugin downloads the server itself, see [Claude Code](#claude-code).
 
    **With [Homebrew](https://brew.sh)** from the [Why First tap](https://github.com/why-first/homebrew-tap), on macOS and Linux:
 
@@ -39,13 +39,13 @@ Why MCP is one native executable without dependencies for macOS and Linux (Apple
 
    `brew upgrade` brings new releases. The executable is `$(brew --prefix)/bin/why-mcp`, for example `/opt/homebrew/bin/why-mcp`, and stays at that path across upgrades. `why.example.yaml` lies in `$(brew --prefix)/share/why-mcp/`.
 
-   **With [Nix](https://nixos.org)** from the [Why First packages](https://github.com/why-first/packages) flake, on macOS and Linux:
+   **With [Nix](https://nixos.org)** from the [Why First packages](https://github.com/why-first/packages) flake, on Apple Silicon Macs and Linux:
 
    ```bash
-   nix profile install github:why-first/packages#why-mcp
+   nix profile add github:why-first/packages#why-mcp
    ```
 
-   In your own flake, add `github:why-first/packages` as an input and use its `packages.${system}.why-mcp`. `why.example.yaml` lies in `share/why-mcp/` of the package.
+   In your own flake, add `github:why-first/packages` as an input and its overlay, then use `pkgs.why-mcp`. `why.example.yaml` lies in `share/why-mcp/` of the package.
 
    **With [mise](https://mise.jdx.dev)**, which picks the archive for your platform from the release and pins its version:
 
@@ -87,7 +87,7 @@ Why MCP is one native executable without dependencies for macOS and Linux (Apple
 
 ### Claude Code
 
-Install the plugin from the [Why First marketplace](https://github.com/why-first/packages). It registers the server as `why` and brings the [review skill](#the-feedback-review-skill); it starts `why-mcp` from the `PATH` Claude Code sees:
+Install the plugin from the [Why First marketplace](https://github.com/why-first/packages). It registers the server as `why`, brings the [review skill](#the-feedback-review-skill) and downloads the server for your platform itself:
 
 ```text
 /plugin marketplace add why-first/packages
