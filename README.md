@@ -50,16 +50,16 @@ Why MCP is one native executable without dependencies for macOS and Linux (Apple
    **With [mise](https://mise.jdx.dev)**, which picks the archive for your platform from the release and pins its version:
 
    ```bash
-   mise use --global github:why-first/why-mcp@0.5.0
+   mise use --global github:why-first/why-mcp@0.6.0
    ```
 
-   Change the pinned version to update. Register the shim `~/.local/share/mise/shims/why-mcp` in step 3, so that the registration survives updates. `why.example.yaml` is then not on your machine: copy it from this repository.
+   Change the pinned version to update. Register the shim `~/.local/share/mise/shims/why-mcp` in step 3, so that the registration survives updates. `why.example.yaml` is then not on your machine: copy it from this repository. Other tools that install from GitHub releases, such as `ubi` or `eget`, find the same archives; they are not tested here.
 
-   **Manually** from the [latest release](https://github.com/why-first/why-mcp/releases/latest): download the archive for your platform, `why-mcp-vX.Y.Z-aarch64-apple-darwin.tar.gz`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu`. Check it against `SHA256SUMS`, unpack it and put `why-mcp` where you keep programs, for example `~/.local/bin`.
+   **Manually** from the [latest release](https://github.com/why-first/why-mcp/releases/latest): download the archive for your platform, `why-mcp-vX.Y.Z-aarch64-apple-darwin.tar.gz`, `x86_64-apple-darwin`, `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`. The Linux executables are statically linked and run on any distribution. Check it against `SHA256SUMS`, unpack it and put `why-mcp` where you keep programs, for example `~/.local/bin`. The archive also holds the example configuration and the review skill in `skills/`.
 
    ```bash
-   tar -xzf why-mcp-v0.5.0-aarch64-apple-darwin.tar.gz
-   install -m 755 why-mcp-v0.5.0-aarch64-apple-darwin/why-mcp ~/.local/bin/
+   tar -xzf why-mcp-v0.6.0-aarch64-apple-darwin.tar.gz
+   install -m 755 why-mcp-v0.6.0-aarch64-apple-darwin/why-mcp ~/.local/bin/
    ```
 
    The macOS executable is not notarized. If you downloaded the archive with a browser and macOS blocks the executable, remove the quarantine mark once: `xattr -d com.apple.quarantine ~/.local/bin/why-mcp`. To build it yourself instead, `cargo build --release` produces `target/release/why-mcp`.
@@ -228,7 +228,7 @@ The server records nothing by default. If you want to know whether it is worth k
 
 ## The feedback review skill
 
-[`skills/why-feedback-review`](skills/why-feedback-review/SKILL.md) helps you adjust the server to one repository from the feedback its agents left (see [Privacy and telemetry](#privacy-and-telemetry)). It reads `~/.why-mcp/data/feedback.jsonl`, takes only what concerns the repository you are in and what was recorded since your installed release, sets aside empty and repeated entries, and tells legitimate non-use (hooks, tooling, small repositories) from a real gap. For the rest it recommends one change per cause, which you confirm: `hub_degree` and the `code`, `tests` and `docs` patterns in `why/repository.yaml`, the instructions for the MCP in `AGENTS.md`, or a requirement, decision or component in `why/`. Defects of the server itself are only named, not handled. Copy or link the folder into the skills folder of your agent, for example `~/.claude/skills/`.
+[`skills/why-feedback-review`](skills/why-feedback-review/SKILL.md) helps you adjust the server to one repository from the feedback its agents left (see [Privacy and telemetry](#privacy-and-telemetry)). It reads `~/.why-mcp/data/feedback.jsonl`, takes only what concerns the repository you are in and what was recorded since your installed release, sets aside empty and repeated entries, and tells legitimate non-use (hooks, tooling, small repositories) from a real gap. For the rest it recommends one change per cause, which you confirm: `hub_degree` and the `code`, `tests` and `docs` patterns in `why/repository.yaml`, the instructions for the MCP in `AGENTS.md`, or a requirement, decision or component in `why/`. Defects of the server itself are only named, not handled. Copy or link the folder into the skills folder of your agent, for example `~/.claude/skills/`. A link to the folder of your installation stays current when the installation is updated: `$(brew --prefix)/share/why-mcp/skills/<skill>` with Homebrew, `share/why-mcp/skills/<skill>` of the profile with Nix. The release archive holds the same folder, for a copy by hand.
 
 ## Development
 
