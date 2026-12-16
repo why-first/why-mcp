@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parents[1]
-TARGETS = ("aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu")
+TARGETS = ("aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl")
 
 
 def load(name: str) -> ModuleType:
@@ -57,13 +57,14 @@ class ReleaseTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix", "Native release targets are Unix")
     # @verifies REQ-0018: archives are named by version and target and hold one same-named directory
-    # with the executable, README, license and example configuration.
+    # with the executable, README, license, example configuration and review skill.
     def test_packager_produces_the_archive_contract(self) -> None:
         for target in TARGETS:
             with self.subTest(target=target), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
                 for filename in ("README.md", "LICENSE", "why.example.yaml"):
                     _ = shutil.copy2(ROOT / filename, root / filename)
+                _ = shutil.copytree(ROOT / "skills", root / "skills")
                 binary = root / f"target/{target}/release/why-mcp"
                 binary.parent.mkdir(parents=True)
                 _ = binary.write_bytes(b"fixture executable")
@@ -74,7 +75,12 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual([path.name for path in (root / "dist").iterdir()], [f"{name}.tar.gz"])
                 with tarfile.open(root / "dist" / f"{name}.tar.gz", "r:gz") as archive:
                     files = {member.name: member for member in archive.getmembers() if member.isfile()}
-                    self.assertEqual(set(files), {f"{name}/{file}" for file in ("why-mcp", "README.md", "LICENSE", "why.example.yaml")})
+                    skills = {
+                        f"{name}/skills/{path.relative_to(ROOT / 'skills')}" for path in (ROOT / "skills").rglob("*") if path.is_file()
+                    }
+                    self.assertEqual(
+                        set(files), {f"{name}/{file}" for file in ("why-mcp", "README.md", "LICENSE", "why.example.yaml")} | skills
+                    )
                     self.assertTrue(files[f"{name}/why-mcp"].mode & 0o111)
                     extracted = archive.extractfile(files[f"{name}/why-mcp"])
                     if extracted is None:
