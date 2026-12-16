@@ -34,10 +34,11 @@ Why MCP is one native executable without dependencies for macOS and Linux (Apple
    **With [Homebrew](https://brew.sh)** from the [Why First tap](https://github.com/why-first/homebrew-tap), on macOS and Linux:
 
    ```bash
+   brew trust why-first/tap
    brew install why-first/tap/why-mcp
    ```
 
-   `brew upgrade` brings new releases. Homebrew does not quarantine the executable, so macOS runs it right away. The executable is `$(brew --prefix)/bin/why-mcp`, for example `/opt/homebrew/bin/why-mcp`, and stays at that path across upgrades. `why.example.yaml` lies in `$(brew --prefix)/share/why-mcp/`.
+   Trusting the tap lets `brew upgrade` bring new releases. The executable is `$(brew --prefix)/bin/why-mcp`, for example `/opt/homebrew/bin/why-mcp`, and stays at that path across upgrades. `why.example.yaml` lies in `$(brew --prefix)/share/why-mcp/`.
 
    **With [Nix](https://nixos.org)** from the [Why First packages](https://github.com/why-first/packages) flake, on macOS and Linux:
 
@@ -62,7 +63,7 @@ Why MCP is one native executable without dependencies for macOS and Linux (Apple
    install -m 755 why-mcp-v0.5.0-aarch64-apple-darwin/why-mcp ~/.local/bin/
    ```
 
-   The macOS executable is not notarized yet. If macOS blocks it, remove the quarantine mark once: `xattr -d com.apple.quarantine ~/.local/bin/why-mcp`. To build it yourself instead, `cargo build --release` produces `target/release/why-mcp`.
+   The macOS executable is not notarized. If you downloaded the archive with a browser and macOS blocks the executable, remove the quarantine mark once: `xattr -d com.apple.quarantine ~/.local/bin/why-mcp`. To build it yourself instead, `cargo build --release` produces `target/release/why-mcp`.
 
 2. Create your configuration. `~/.why-mcp` holds everything that belongs to your machine: `why.yaml` and, if you turn the telemetry on, the recorded `data/`. Set `WHY_MCP_HOME` to use another place. The archive contains `why.example.yaml` to start from; this is what it looks like:
 
