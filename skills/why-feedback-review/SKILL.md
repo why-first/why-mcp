@@ -15,7 +15,7 @@ With `telemetry: true` in `~/.why-mcp/why.yaml` the server writes one JSON objec
 
 ## Steps
 
-1. **Scope.** The repository of the working folder: its `alias` in `why/repository.yaml`. Without a `why/`, there is nothing to tune: say so and stop. Take the entries whose `repo` is that alias or a path ending in the folder name. Default period: since the release of the installed version (`why-mcp --version`, then `gh release view v<version> --json publishedAt`); older entries describe other behavior. The user may name another period.
+1. **Scope.** The repository of the working folder: its `alias` in `why/repository.yaml`. Without a `why/`, there is nothing to tune: say so and stop. Take the entries whose `repo` is that alias or a path ending in the folder name. Default period: since the release of the installed version (`why-mcp --version`, then `gh release view v<version> -R why-first/why-mcp --json publishedAt`); older entries describe other behavior. The user may name another period.
 2. **Sort out what says nothing.** Drop entries with no text at all (older releases accepted them; the current one refuses them), entries rating `partly` or `yes` whose text says the graph was not used (count them as `no`), and entries from one session that repeat the same text many times (count them and name the session). Do not count them as findings.
 3. **Not used.** Group the `helpful: no` entries by the reason given, and show the counts:
    - technical work without a product link (hooks, CI, configuration, tests of tooling): legitimate, no action;
