@@ -17,4 +17,3 @@
 
 - Run focused tests with `cargo test --locked <filter>`.
 - Search results, neighbor lists and every other answer must keep their format: agents and the smoke test depend on it.
-- Releases follow the [release documentation](https://github.com/christianpflugradt/repository-catalog/blob/main/docs/releases.md).
