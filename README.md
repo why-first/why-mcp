@@ -53,7 +53,7 @@ Why MCP is one native executable without dependencies for macOS and Linux (Apple
    mise use --global github:why-first/why-mcp@0.6.0
    ```
 
-   Change the pinned version to update. Register the shim `~/.local/share/mise/shims/why-mcp` in step 3, so that the registration survives updates. `why.example.yaml` is then not on your machine: copy it from this repository. Other tools that install from GitHub releases, such as `ubi` or `eget`, find the same archives; they are not tested here.
+   Change the pinned version to update. Register the shim `~/.local/share/mise/shims/why-mcp` in step 3, so that the registration survives updates. `mise where github:why-first/why-mcp` names the installation folder, which also holds `why.example.yaml` and the review skill in `skills/`. Other tools that install from GitHub releases, such as `ubi` or `eget`, find the same archives; they are not tested here.
 
    **Manually** from the [latest release](https://github.com/why-first/why-mcp/releases/latest): download the archive for your platform, `why-mcp-vX.Y.Z-aarch64-apple-darwin.tar.gz`, `x86_64-apple-darwin`, `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`. The Linux executables are statically linked and run on any distribution. Check it against `SHA256SUMS`, unpack it and put `why-mcp` where you keep programs, for example `~/.local/bin`. The archive also holds the example configuration and the review skill in `skills/`.
 
