@@ -4,7 +4,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use why_mcp::config::Config;
-use why_mcp::discovery::alias_of;
 use why_mcp::json::Json;
 use why_mcp::tools::Server;
 
@@ -252,11 +251,101 @@ fn a_session_started_in_a_worktree_reads_that_worktree_for_the_repository_name()
     assert!(call(&mut server, "demo", "primary").contains("no hits"));
 }
 
+/// A server that records into `data` below `base`, and the recorded lines of `file`.
+fn recording(text: &str, base: &Path) -> Server {
+    let mut server = server_for(text);
+    server.telemetry = why_mcp::telemetry::Telemetry::in_directory(true, base.join("data"));
+    server
+}
+
+fn recorded_repos(base: &Path, file: &str) -> Vec<String> {
+    fs::read_to_string(base.join("data").join(file))
+        .unwrap_or_default()
+        .lines()
+        .map(|line| {
+            serde_json::from_str::<serde_json::Value>(line).unwrap()["repo"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        })
+        .collect()
+}
+
+fn feedback(server: &mut Server, repo: &str) -> String {
+    let mut args = Json::obj();
+    for (key, value) in [
+        ("repo", repo),
+        ("issue", "#1"),
+        ("helpful", "yes"),
+        ("comment", "Found it."),
+    ] {
+        args.set(key, Json::str(value));
+    }
+    server
+        .call("feedback", &args)
+        .map_or_else(|e| format!("error: {e}"), |o| o.text())
+}
+
 // @verifies REQ-0023
 #[test]
 fn usage_and_feedback_count_every_checkout_for_the_alias() {
-    assert_eq!(alias_of("demo@agent-1a2b3c"), "demo");
-    assert_eq!(alias_of("demo"), "demo");
+    let dir = tempfile::tempdir().unwrap();
+    checkout(dir.path(), "demo", "demo", "example-org/demo", "Rule", true);
+    let task = checkout(
+        dir.path(),
+        "task",
+        "demo",
+        "example-org/demo",
+        "Rule",
+        false,
+    );
+    let mut server = recording(&format!("roots:\n- {}\n", dir.path().display()), dir.path());
+    call(&mut server, task.to_str().unwrap(), "rule");
+    call(&mut server, "demo", "rule");
+    assert!(feedback(&mut server, task.to_str().unwrap()).contains("recorded"));
+    assert_eq!(recorded_repos(dir.path(), "usage.jsonl"), ["demo", "demo"]);
+    assert_eq!(recorded_repos(dir.path(), "feedback.jsonl"), ["demo"]);
+}
+
+// @verifies REQ-0027
+#[test]
+fn feedback_records_the_alias_or_the_absolute_path_whatever_spelling_the_agent_passed() {
+    let dir = tempfile::tempdir().unwrap();
+    let named = checkout(
+        dir.path(),
+        "one/app",
+        "demo",
+        "example-org/demo",
+        "Rule",
+        true,
+    );
+    let unnamed = dir.path().join("two/app");
+    fs::create_dir_all(unnamed.join("why")).unwrap();
+    fs::write(unnamed.join("why/repository.yaml"), "linked: []\n").unwrap();
+    let mut server = recording(
+        &format!("roots:\n- {}\n", dir.path().join("one").display()),
+        dir.path(),
+    );
+    let spellings = [
+        named.join("src").display().to_string(),
+        "demo".to_string(),
+        "github:example-org/demo".to_string(),
+        "app".to_string(),
+        unnamed.join("why").display().to_string(),
+        unnamed.display().to_string(),
+        "unknown".to_string(),
+    ];
+    for spelling in &spellings {
+        assert!(
+            feedback(&mut server, spelling).contains("recorded"),
+            "{spelling}"
+        );
+    }
+    let unnamed = fs::canonicalize(&unnamed).unwrap().display().to_string();
+    assert_eq!(
+        recorded_repos(dir.path(), "feedback.jsonl"),
+        ["demo", "demo", "demo", "demo", &unnamed, &unnamed, ""]
+    );
 }
 
 fn find_text(server: &mut Server, repo: &str, text: &str) -> String {

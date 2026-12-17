@@ -1,0 +1,8 @@
+id: REQ-0027
+name: Recorded Entries Name One Repository
+area: serving
+description: >-
+  The usage log and the feedback record a served repository by the alias its why/repository.yaml declares, and a repository without an alias by the absolute path of its checkout, whatever spelling the agent passed as repo. Feedback that names a folder outside every served repository records the absolute path of the checkout or folder; feedback that names no repository records an empty repo.
+rationale: A folder name or a name the agent chose can stand for several unrelated projects, so whoever reads the records can attribute each entry to exactly one repository only when the server writes the identity.
+decisions:
+- DEC-0003

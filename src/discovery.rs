@@ -187,12 +187,6 @@ impl Default for Registry {
     }
 }
 
-/// Further checkouts are served as `alias@folder`; usage and feedback count them for the alias.
-#[must_use]
-pub fn alias_of(name: &str) -> &str {
-    name.split('@').next().unwrap_or(name)
-}
-
 /// A free name for a repository found below a root: its alias, or its source when another repository has the alias.
 fn unique(repos: &[Repo], alias: &str, source: &str) -> String {
     if !repos.iter().any(|r| r.name == alias) {

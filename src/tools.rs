@@ -6,7 +6,7 @@ use std::fs;
 use anyhow::Result;
 
 use crate::config::{Config, Repo, expand};
-use crate::discovery::{Registry, alias_of, checkout_of, find_by_name, is_path};
+use crate::discovery::{Registry, checkout_of, find_by_name, is_path};
 use crate::fresh::Served;
 use crate::glob::any_match;
 use crate::graph::{Graph, Hit, RelationCount, Seen, Summary, View};
@@ -238,11 +238,8 @@ impl Server {
                     .and_then(Json::as_str)
                     .unwrap_or("")
                     .to_string();
-                if !given.is_empty() {
-                    if let Ok(name) = self.locate(&given) {
-                        args.set("repo", Json::str(alias_of(&name)));
-                    }
-                }
+                let recorded = self.feedback_repo(&given);
+                args.set("repo", Json::str(recorded));
                 return Ok(Output::Text(self.feedback(&Args(&args))));
             }
             "feedback" => anyhow::bail!("unknown tool: feedback"),
@@ -291,7 +288,7 @@ impl Server {
             "usage.jsonl",
             vec![
                 ("v", Json::str(VERSION)),
-                ("repo", Json::str(alias_of(&repo_name))),
+                ("repo", Json::str(self.recorded_repo(&repo_name))),
                 ("tool", Json::str(name)),
                 ("args", args.clone()),
                 ("chars", Json::count(chars)),
@@ -415,6 +412,36 @@ impl Server {
         fs::read_to_string(&target).unwrap_or_else(|e| format!("error: {e}"))
     }
 
+    /// How the usage log and the feedback name a served repository: the alias its why/repository.yaml declares,
+    /// else the absolute path of its checkout, so that unrelated repositories with the same folder name stay apart.
+    fn recorded_repo(&self, name: &str) -> String {
+        if name == "all" {
+            return name.to_string();
+        }
+        let Some(repo) = self.repos().into_iter().find(|r| r.name == name) else {
+            return String::new();
+        };
+        if !repo.alias.is_empty() {
+            return repo.alias;
+        }
+        absolute(&repo.root)
+    }
+
+    /// The repository a feedback entry is recorded for, whatever spelling the agent passed: a served repository
+    /// as `recorded_repo` names it, else the absolute path of the checkout or folder that a path argument names,
+    /// else nothing.
+    fn feedback_repo(&mut self, given: &str) -> String {
+        let served = self.locate(given).ok().and_then(|n| self.resolve(&n).ok());
+        if let Some(name) = served {
+            return self.recorded_repo(&name);
+        }
+        if !is_path(given) {
+            return String::new();
+        }
+        let folder = expand(given);
+        absolute(&checkout_of(&folder).unwrap_or(folder))
+    }
+
     fn feedback(&self, args: &Args) -> String {
         let has_text = ["comment", "found_via_mcp", "missed"]
             .iter()
@@ -443,6 +470,14 @@ impl Server {
         self.telemetry.record("feedback.jsonl", entry);
         "feedback recorded, thank you".into()
     }
+}
+
+/// A folder as an absolute path with links resolved; as given when it does not exist.
+fn absolute(folder: &std::path::Path) -> String {
+    fs::canonicalize(folder)
+        .unwrap_or_else(|_| folder.to_path_buf())
+        .display()
+        .to_string()
 }
 
 fn walk_files(dir: &std::path::Path) -> Vec<String> {
