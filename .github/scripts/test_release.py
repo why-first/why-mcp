@@ -128,6 +128,7 @@ class ReleaseTests(unittest.TestCase):
         candidate = jobs["release-candidate"]
         ordered = ["mise run build --offline", "actions/release/governance@", "mise run package", "actions/release/evidence@"]
         self.assertEqual([candidate.index(step) for step in ordered], sorted(candidate.index(step) for step in ordered))
+        self.assertIn("context: ${{ matrix.target }}", candidate)
         tasks = table(parse((ROOT / "mise.toml").read_text())["tasks"])
         self.assertEqual(table(tasks["build"])["run"], "cargo build --release --locked")
         self.assertEqual(table(tasks["package"])["run"], "python3 .github/scripts/package-release.py")

@@ -90,7 +90,7 @@ jobs:
       - name: Validate native candidate behavior
         uses: christianpflugradt/repository-catalog/actions/release/governance@66a10b5aaf9f1a3c1d334fe4e08a4742ae00b82e # updates/actions/release
         with:
-          target: ${{ matrix.target }}
+          context: ${{ matrix.target }}
       - name: Package smoke-tested candidate
         run: mise run package
       - name: Record release candidate evidence
