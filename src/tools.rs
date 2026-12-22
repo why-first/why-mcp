@@ -1,6 +1,6 @@
 //! The tools of the server: what an agent can ask, and how the answers read.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use anyhow::Result;
@@ -86,6 +86,23 @@ impl Args<'_> {
 
 fn line(s: &Summary) -> String {
     format!("{} | {} | {}", s.id, s.kind, s.name)
+}
+
+fn mark_suffix(mark: Option<&str>) -> String {
+    mark.map_or_else(String::new, |m| format!(" | {m}"))
+}
+
+/// An id inside a list of ids, with its mark in parentheses.
+fn marked_id(view: &View, id: &str) -> String {
+    view.mark(id)
+        .map_or_else(|| id.to_string(), |m| format!("{id} ({m})"))
+}
+
+fn marked_ids(view: &View, ids: &[String]) -> String {
+    ids.iter()
+        .map(|id| marked_id(view, id))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn edge(row_id: &str, outgoing: bool, rel: &str, self_id: &str) -> String {
@@ -352,6 +369,7 @@ impl Server {
                 h
             }));
         }
+        hits.sort_by_key(|h| h.mark.is_some());
         hits.truncate(limit);
         find_text_lines(total, &hits, limit)
     }
@@ -540,10 +558,11 @@ fn search_lines(hits: &[Hit], partial: bool) -> String {
         .iter()
         .map(|h| {
             format!(
-                "{} | {}{}",
+                "{} | {}{}{}",
                 line(&h.s),
                 float_text(h.score),
-                if partial { " | partial" } else { "" }
+                if partial { " | partial" } else { "" },
+                mark_suffix(h.mark)
             )
         })
         .collect();
@@ -573,7 +592,13 @@ fn find_text_lines(total: usize, hits: &[crate::graph::FoundText], limit: usize)
         }
     )];
     for h in hits {
-        out.push(format!("{} | {} | {}", h.id, h.kind, h.name));
+        out.push(format!(
+            "{} | {} | {}{}",
+            h.id,
+            h.kind,
+            h.name,
+            mark_suffix(h.mark)
+        ));
         out.extend(h.snippets.iter().map(|s| format!("    {s}")));
     }
     out.join("\n")
@@ -625,6 +650,9 @@ fn get_record(view: &View, id: &str, include_files: bool, include_schema: bool) 
         e.set("error", Json::str(format!("unknown id {id}{hint}")));
         return e;
     };
+    if let Some(mark) = view.mark(id) {
+        n.set("status", Json::str(mark));
+    }
     let unresolved = view.unresolved(id);
     if !unresolved.is_empty() {
         n.set(
@@ -637,10 +665,11 @@ fn get_record(view: &View, id: &str, include_files: bool, include_schema: bool) 
         .into_iter()
         .map(|r| {
             Json::Str(format!(
-                "{} | {} | {}",
+                "{} | {} | {}{}",
                 edge(&r.s.id, r.outgoing, &r.rel, id),
                 r.s.kind,
-                r.s.name
+                r.s.name,
+                mark_suffix(view.mark(&r.s.id))
             ))
         })
         .collect();
@@ -747,7 +776,7 @@ fn get(view: &View, args: &Args) -> Json {
                 Json::Arr(
                     owners
                         .iter()
-                        .map(|o| Json::Str(format!("{o}:{id}")))
+                        .map(|o| Json::Str(marked_id(view, &format!("{o}:{id}"))))
                         .collect(),
                 ),
             );
@@ -974,6 +1003,7 @@ fn neighbors(view: &View, args: &Args) -> Output {
     }
     let total = res.len();
     let shown: Vec<&Item> = res.iter().take(max_results).collect();
+    let also_named = unlisted_marks(view, &shown, &start_details, &skipped);
     if args.flag("verbose", false) {
         let mut out = Json::obj();
         out.set("start", Json::Arr(ids.iter().map(Json::str).collect()));
@@ -987,16 +1017,26 @@ fn neighbors(view: &View, args: &Args) -> Output {
             Json::Arr(
                 start_details
                     .into_iter()
-                    .map(|(id, relation_count, hub)| {
+                    .map(|(detail_id, relation_count, hub)| {
+                        let detail_id = detail_id.as_str();
                         let mut detail = Json::obj();
-                        detail.set("id", Json::str(id));
+                        detail.set("id", Json::str(detail_id));
                         detail.set("relation_count", Json::count(relation_count));
                         detail.set("hub", Json::Bool(hub));
+                        if let Some(mark) = view.mark(detail_id) {
+                            detail.set("status", Json::str(mark));
+                        }
                         detail
                     })
                     .collect(),
             ),
         );
+        if !also_named.is_empty() {
+            out.set(
+                "also_named",
+                Json::Arr(also_named.iter().map(Json::str).collect()),
+            );
+        }
         return Output::Data(out);
     }
     let mut lines = Vec::new();
@@ -1024,10 +1064,11 @@ fn neighbors(view: &View, args: &Args) -> Output {
         };
         let relations = relation_count_suffix(visible_relation_count(view, &r.id, &summary.kind));
         lines.push(format!(
-            "{} | d{} {}{extra}{relations}",
+            "{} | d{} {}{extra}{relations}{}",
             line(&summary),
             r.seen.distance,
-            edges.iter().take(3).cloned().collect::<Vec<_>>().join("; ")
+            edges.iter().take(3).cloned().collect::<Vec<_>>().join("; "),
+            mark_suffix(view.mark(&r.id))
         ));
     }
     let mut head = format!(
@@ -1051,10 +1092,40 @@ fn neighbors(view: &View, args: &Args) -> Output {
     all.extend(notes);
     all.extend(start_details.into_iter().map(|(id, relation_count, hub)| {
         let marker = if hub { " (hub)" } else { "" };
-        format!("Start artifact {id} | relations: {relation_count}{marker}")
+        format!(
+            "Start artifact {id} | relations: {relation_count}{marker}{}",
+            mark_suffix(view.mark(&id))
+        )
     }));
     all.extend(lines);
+    if !also_named.is_empty() {
+        all.push(format!("also named above: {}", also_named.join(", ")));
+    }
     Output::Text(all.join("\n"))
+}
+
+/// The historical artifacts that edges or notes name without a row or start line of their own.
+fn unlisted_marks(
+    view: &View,
+    shown: &[&Item],
+    start_details: &[(String, usize, bool)],
+    skipped: &[String],
+) -> Vec<String> {
+    let listed: BTreeSet<&str> = shown
+        .iter()
+        .map(|r| r.id.as_str())
+        .chain(start_details.iter().map(|d| d.0.as_str()))
+        .collect();
+    let named: BTreeSet<&str> = shown
+        .iter()
+        .flat_map(|r| r.seen.vias.iter().take(3).map(|v| v.0.as_str()))
+        .chain(skipped.iter().map(String::as_str))
+        .collect();
+    named
+        .difference(&listed)
+        .filter(|id| view.mark(id).is_some())
+        .map(|id| marked_id(view, id))
+        .collect()
 }
 
 fn verbose_item(view: &View, r: &Item) -> Json {
@@ -1082,6 +1153,9 @@ fn verbose_item(view: &View, r: &Item) -> Json {
     );
     o.set("id", Json::str(&r.id));
     o.set("xref", Json::Bool(r.xref));
+    if let Some(mark) = view.mark(&r.id) {
+        o.set("status", Json::str(mark));
+    }
     if let Some(relations) = visible_relation_count(view, &r.id, &r.seen.s.kind) {
         o.set("relation_count", Json::count(relations.count));
         o.set("hub", Json::Bool(relations.is_hub()));
@@ -1095,16 +1169,21 @@ fn verbose_item(view: &View, r: &Item) -> Json {
 fn related(view: &View, args: &Args) -> String {
     let id = args.string("id", "");
     match view.related(&id, args.count("limit", 10)) {
-        None => format!("{id} is not a requirement"),
+        None => format!("{} is not a requirement", marked_id(view, &id)),
         Some(rows) if rows.is_empty() => "nothing related".into(),
         Some(rows) => rows
             .iter()
             .map(|r| {
                 format!(
-                    "{} | {} | {}",
+                    "{} | {} | {}{}",
                     line(&r.s),
                     float_text(r.score),
-                    r.shares.join(", ")
+                    r.shares
+                        .iter()
+                        .map(|shared| marked_id(view, shared))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    mark_suffix(view.mark(&r.s.id))
                 )
             })
             .collect::<Vec<_>>()
@@ -1134,7 +1213,11 @@ fn for_files(view: &View, args: &Args) -> String {
         let mut reqs = c.reqs.clone();
         reqs.sort();
         out.push(match &c.relevant {
-            None => format!("    requirements ({}): {}", reqs.len(), reqs.join(" ")),
+            None => format!(
+                "    requirements ({}): {}",
+                reqs.len(),
+                marked_ids(view, &reqs)
+            ),
             Some(relevant) if relevant.is_empty() => format!(
                 "    requirements ({}, a hub): none names these files; narrow down with search",
                 reqs.len()
@@ -1143,15 +1226,18 @@ fn for_files(view: &View, args: &Args) -> String {
                 "    requirements ({}, a hub): {} name these files: {}; the others are not listed, narrow down with search",
                 reqs.len(),
                 relevant.len(),
-                relevant.join(" ")
+                marked_ids(view, relevant)
             ),
         });
     }
     for (path, s) in &own.artifacts {
         let relations = relation_count_suffix(visible_relation_count(view, &s.id, &s.kind));
         out.push(format!(
-            "{path} | file of {} | {} | {}{relations}",
-            s.id, s.kind, s.name
+            "{path} | file of {} | {} | {}{relations}{}",
+            s.id,
+            s.kind,
+            s.name,
+            mark_suffix(view.mark(&s.id))
         ));
     }
     for (id, reqs) in &own.tests {
@@ -1160,7 +1246,7 @@ fn for_files(view: &View, args: &Args) -> String {
         out.push(format!(
             "{id} | Test | cites {}: {}",
             reqs.len(),
-            reqs.join(" ")
+            marked_ids(view, &reqs)
         ));
     }
     if !own.unowned.is_empty() {

@@ -1,5 +1,6 @@
 mod checkouts;
 mod fresh;
+mod historical;
 mod ingest;
 mod protocol;
 mod search;

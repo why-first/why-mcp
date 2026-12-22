@@ -178,6 +178,8 @@ impl Summary {
 pub struct Hit {
     pub s: Summary,
     pub score: f64,
+    /// Why the artifact no longer binds, if it does not.
+    pub mark: Option<&'static str>,
     key: Vec<String>,
 }
 
@@ -231,6 +233,7 @@ pub struct FoundText {
     pub id: String,
     pub kind: String,
     pub name: String,
+    pub mark: Option<&'static str>,
     pub snippets: Vec<String>,
 }
 
@@ -314,6 +317,31 @@ impl Graph {
             .collect()
     }
 
+    /// Why an artifact is historical: a requirement that says it is obsolete, or a decision that another one
+    /// supersedes, also from another repository.
+    fn mark(&self, repo: &str, id: &str) -> Option<&'static str> {
+        let st = self.states.get(repo)?;
+        let node = st.nodes.get(id)?;
+        match node.kind.as_str() {
+            "Requirement" => {
+                let obsolete = node.doc.as_ref().and_then(|d| d.get("obsolete"));
+                matches!(obsolete, Some(Json::Bool(true))).then_some("obsolete")
+            }
+            "Decision" => {
+                let local = st
+                    .adj
+                    .get(id)
+                    .is_some_and(|a| a.iter().any(|x| x.rel == "SUPERSEDES" && !x.outgoing));
+                let foreign = self
+                    .xin
+                    .get(&(repo.to_string(), id.to_string()))
+                    .is_some_and(|x| x.iter().any(|(_, _, rel)| rel == "SUPERSEDES"));
+                (local || foreign).then_some("superseded")
+            }
+            _ => None,
+        }
+    }
+
     pub fn view<'a>(&'a self, repo: &'a str) -> Option<View<'a>> {
         self.states.get(repo).map(|st| View { g: self, st, repo })
     }
@@ -326,7 +354,9 @@ impl Graph {
         }
         let make = |key: &[String], raw: f64| {
             let st = self.states.get(&key[0])?;
-            Some(hit(st, &key[1], raw, &format!("{}:", key[0])))
+            let mut found = hit(st, &key[1], raw, &format!("{}:", key[0]));
+            found.mark = self.mark(&key[0], &key[1]);
+            Some(found)
         };
         rank(
             &self.all_db,
@@ -348,7 +378,7 @@ fn terms(query: &str) -> Vec<String> {
         .collect()
 }
 
-/// All terms must match. If nothing does, hits that contain several of the terms (two, or a third of a long
+/// Historical artifacts come after all active ones. All terms must match. If nothing does, hits that contain several of the terms (two, or a third of a long
 /// query) are returned and marked partial.
 fn rank(
     db: &Connection,
@@ -387,9 +417,10 @@ fn rank(
             }
         }
         hits.sort_by(|a, b| {
-            in_name
-                .contains(&b.key)
-                .cmp(&in_name.contains(&a.key))
+            a.mark
+                .is_some()
+                .cmp(&b.mark.is_some())
+                .then_with(|| in_name.contains(&b.key).cmp(&in_name.contains(&a.key)))
                 .then_with(|| b.score.total_cmp(&a.score))
                 .then_with(|| a.s.id.cmp(&b.s.id))
         });
@@ -456,6 +487,7 @@ fn hit(st: &State, id: &str, raw: f64, qualify: &str) -> Hit {
     let make = |s: Summary, score: f64| Hit {
         s,
         score: round(score, 2),
+        mark: None,
         key: Vec::new(),
     };
     let Some(node) = st.nodes.get(id) else {
@@ -526,7 +558,11 @@ impl View<'_> {
         if terms.is_empty() {
             return (Vec::new(), false);
         }
-        let make = |key: &[String], raw: f64| Some(hit(self.st, &key[0], raw, ""));
+        let make = |key: &[String], raw: f64| {
+            let mut found = hit(self.st, &key[0], raw, "");
+            found.mark = self.mark(&key[0]);
+            Some(found)
+        };
         rank(
             &self.st.db,
             "id",
@@ -584,7 +620,7 @@ impl View<'_> {
                 contains(&i.3.to_lowercase().chars().collect::<Vec<_>>(), &needle, 0).is_some()
             })
             .collect();
-        found.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+        found.sort_by_cached_key(|i| (self.mark(&i.1).is_some(), i.0.clone(), i.1.clone()));
         let total = found.len();
         let width = text.chars().count();
         let hits = found
@@ -609,6 +645,7 @@ impl View<'_> {
                     pos = i + width + context;
                 }
                 FoundText {
+                    mark: self.mark(&id),
                     id,
                     kind,
                     name,
@@ -617,6 +654,15 @@ impl View<'_> {
             })
             .collect();
         (total, hits)
+    }
+
+    /// Why an artifact is historical; a qualified id is looked up in its repository.
+    #[must_use]
+    pub fn mark(&self, id: &str) -> Option<&'static str> {
+        match id.split_once(':') {
+            Some((repo, bare)) if self.g.states.contains_key(repo) => self.g.mark(repo, bare),
+            _ => self.g.mark(self.repo, id),
+        }
     }
 
     /// The artifact as a record: its fields, and the document (YAML artifacts) or the content (Markdown, JSON).

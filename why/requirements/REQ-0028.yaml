@@ -1,0 +1,6 @@
+id: REQ-0028
+name: Historical Artifacts Are Marked
+area: graph
+description: >-
+  A requirement with obsolete set to true and a decision that another decision supersedes are historical. Every answer of search, find_text, neighbors, related, for_files and get that names one marks it as obsolete or superseded, and search and find_text rank it below every active artifact. Nothing is filtered out.
+rationale: Retained history stays visible without binding, so an agent must not follow it as if it did.

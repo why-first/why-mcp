@@ -14,14 +14,16 @@ It is experimental. It is one small executable that only reads your repositories
 
 | Tool | Use |
 |---|---|
-| `search` | Find artifacts by topic words. Word stems match, results whose name holds all terms rank first, and a `partial` mark says that only some terms matched. |
-| `find_text` | Find a path, key or phrase in the artifacts and in the documentation that the repository lists. With 0 hits in one repository while others are served, it points to `repo="all"`. |
+| `search` | Find artifacts by topic words. Word stems match, results whose name holds all terms rank first, and a `partial` mark says that only some terms matched. Obsolete requirements and superseded decisions are marked and rank below active artifacts. |
+| `find_text` | Find a path, key or phrase in the artifacts and in the documentation that the repository lists. Historical artifacts are marked and listed last. With 0 hits in one repository while others are served, it points to `repo="all"`. |
 | `get` | Read one artifact in full, with its relations. |
 | `neighbors` | Walk an artifact's relations up to a depth, filtered by type, in both directions and across repositories. Show each start artifact's relation count and hub status, plus hub details for components and contracts near or above their limit. |
 | `related` | Rank the requirements that share a component, decision, contract, test file or area with one requirement. |
 | `for_files` | Name file owners, the requirements they realize and the tests that cite them. Show hub details near or above the limit. For unowned paths, use declared `code` patterns to show which need a component. |
 | `read_file` | Read a file inside `why/` or one that the repository lists as documentation or tests. |
 | `reindex` | Force a rebuild. Normally unnecessary: changed files are detected on every call. |
+
+Every answer of `search`, `find_text`, `get`, `neighbors`, `related` and `for_files` that names an obsolete requirement or a superseded decision marks it as such. Nothing is filtered out.
 
 Every tool takes `repo`: the absolute path of the folder you work in, or the name, alias or source (`github:owner/name`) of a repository, ignoring case. A path serves exactly that checkout, wherever it is and also in a Git worktree, with its uncommitted changes; the repository is identified by the `source` in its `why/repository.yaml`, not by its location. `repo="all"` searches every served repository, and an id prefixed with the name of another repository and a colon points into that repository.
 

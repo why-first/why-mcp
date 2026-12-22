@@ -49,6 +49,8 @@ HOW
   with search and the subject of your change.
 - Do not load every returned artifact. Distant ones (depth 2+) rarely matter; skip them unless the task needs them.
 - A requirement or decision you found through the graph still has to be checked against the actual files.
+- History does not bind: every answer marks an obsolete requirement or a superseded decision (obsolete,
+  superseded). Follow the decision that supersedes it instead.
 
 {FEEDBACK}CROSS-REPOSITORY REFERENCES: an artifact may reference another repository as repo:ID (for example why:DEC-0002).
 They show up in neighbors and get as qualified ids; one hop only. Pass such an id alone to get or neighbors to switch
