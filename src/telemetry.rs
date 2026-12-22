@@ -83,6 +83,8 @@ impl Telemetry {
         for (key, value) in entry {
             line.set(key, value);
         }
+        let mut text = line.compact();
+        text.push('\n');
         let result = fs::create_dir_all(&self.dir)
             .and_then(|()| {
                 OpenOptions::new()
@@ -90,7 +92,7 @@ impl Telemetry {
                     .append(true)
                     .open(self.dir.join(file))
             })
-            .and_then(|mut f| writeln!(f, "{}", line.compact()));
+            .and_then(|mut f| f.write_all(text.as_bytes()));
         if let Err(error) = result {
             log(&format!("could not write {file}: {error}"));
         }
@@ -128,5 +130,28 @@ mod tests {
             .record("usage.jsonl", vec![("tool", Json::str("get"))]);
         let text = fs::read_to_string(dir.path().join("data/usage.jsonl")).unwrap();
         assert!(text.contains("\"tool\":\"get\"") && text.contains("\"session\""));
+    }
+
+    #[test]
+    fn lines_written_at_the_same_time_stay_apart() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = Telemetry::in_directory(true, dir.path().into());
+        let text = "x".repeat(2000);
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    for _ in 0..200 {
+                        log.record("feedback.jsonl", vec![("comment", Json::str(&text))]);
+                    }
+                });
+            }
+        });
+        let written = fs::read_to_string(dir.path().join("feedback.jsonl")).unwrap();
+        assert_eq!(written.lines().count(), 1600);
+        assert!(
+            written.lines().all(|l| l.starts_with('{')
+                && l.ends_with('}')
+                && l.matches("\"ts\"").count() == 1)
+        );
     }
 }
