@@ -308,6 +308,38 @@ fn feedback_with_text_in_any_of_the_three_fields_is_recorded() {
     assert_eq!(text.lines().count(), 4);
 }
 
+// @verifies REQ-0030
+#[test]
+fn feedback_with_an_unknown_helpful_value_is_refused_and_not_recorded() {
+    let (dir, mut server) = recording();
+    for helpful in ["", "maybe", "Yes", "yes "] {
+        let answer = feedback(
+            &mut server,
+            &[("issue", "#1"), ("helpful", helpful), ("comment", "text")],
+        );
+        assert!(
+            answer.starts_with("error:") && answer.contains("yes, partly or no"),
+            "{helpful:?}: {answer}"
+        );
+    }
+    assert!(!dir.path().join("data/feedback.jsonl").exists());
+}
+
+// @verifies REQ-0030
+#[test]
+fn feedback_with_each_known_helpful_value_is_recorded() {
+    let (dir, mut server) = recording();
+    for helpful in ["yes", "partly", "no"] {
+        let answer = feedback(
+            &mut server,
+            &[("issue", "#1"), ("helpful", helpful), ("comment", "text")],
+        );
+        assert!(answer.contains("recorded"), "{helpful}: {answer}");
+    }
+    let text = fs::read_to_string(dir.path().join("data/feedback.jsonl")).unwrap();
+    assert_eq!(text.lines().count(), 3);
+}
+
 // @verifies REQ-0015
 #[test]
 fn an_unknown_repository_lists_the_served_ones_and_a_configured_one_without_why_says_so() {

@@ -461,6 +461,9 @@ impl Server {
     }
 
     fn feedback(&self, args: &Args) -> String {
+        if !["yes", "partly", "no"].contains(&args.string("helpful", "").as_str()) {
+            return "error: feedback not recorded; helpful must be yes, partly or no".into();
+        }
         let has_text = ["comment", "found_via_mcp", "missed"]
             .iter()
             .any(|key| !args.string(key, "").trim().is_empty());

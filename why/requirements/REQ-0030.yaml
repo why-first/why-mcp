@@ -1,0 +1,9 @@
+id: REQ-0030
+name: Feedback Rates With a Known Value
+area: serving
+description: >-
+  The feedback tool records an entry only when helpful is yes, partly or no. It refuses any other value, including an
+  empty one, with an error that names the three values.
+rationale: An entry with another value cannot be rated and distorts the counts the web UI shows.
+decisions:
+- DEC-0003
