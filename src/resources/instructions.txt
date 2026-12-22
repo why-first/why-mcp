@@ -37,7 +37,8 @@ WHEN
   decision or contract first, then those sharing only a test file or area. Use it for each core requirement of the issue.
 - Terminology changes and renames (a word, a file name, a setting): the graph does not link by wording. Use
   find_text for why/ and docs/, and rg for code, instead of walking neighbors.
-- Need the full text of one artifact (a contract's Markdown comes with it): get(repo, id).
+- Need the full text of one artifact (a contract's Markdown comes with it): get(repo, id). It states each list once: read
+  references in relations and unresolved_refs and owned paths in files, not in document.
 
 HOW
 - Search with short topic words ("deployment receipt", "paging"), not whole sentences: long queries match fewer

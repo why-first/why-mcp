@@ -1,6 +1,6 @@
 use std::fs;
 
-use crate::support::{DECISION, Fixture};
+use crate::support::{COMPONENT, DECISION, Fixture};
 use why_mcp::json::Json;
 use why_mcp::tools::Server;
 
@@ -81,6 +81,38 @@ fn get_with_a_qualified_document_path_names_read_file() {
         answer.contains("read_file(path='docs/guide.md', repo='demo')"),
         "{answer}"
     );
+}
+
+// @verifies REQ-0029
+#[test]
+fn get_states_each_list_of_a_component_once() {
+    let f = Fixture::new();
+    f.requirement(1, "Answer Queries", "Answer queries.", "");
+    f.write(
+        "why/components/COMP-0001.yaml",
+        &COMPONENT.replace("- REQ-0001\n", "- REQ-0001\n- gone:REQ-0009\n"),
+    );
+    f.write("src/search.rs", "");
+    f.declare(&[]);
+    let mut server = f.server();
+    let text = call(
+        &mut server,
+        "get",
+        &[("repo", Json::str("demo")), ("id", Json::str("COMP-0001"))],
+    );
+    for stated in ["src/search.rs", "REQ-0001", "gone:REQ-0009"] {
+        assert_eq!(text.matches(stated).count(), 1, "{stated}: {text}");
+    }
+    assert!(text.contains("COMP-0001 -REALIZES-> REQ-0001"), "{text}");
+    assert!(!text.contains("\"requirements\""), "{text}");
+    for kept in [
+        "Parses queries.",
+        "Indexing.",
+        "Write files.",
+        "\"depends_on\": []",
+    ] {
+        assert!(text.contains(kept), "{kept}: {text}");
+    }
 }
 
 // @verifies REQ-0019

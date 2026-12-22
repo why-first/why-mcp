@@ -1,0 +1,8 @@
+id: REQ-0029
+name: Get States Each List Once
+area: tools
+description: >-
+  A get answer states each list once. Its document omits a list whose every entry the answer already states in
+  relations, unresolved_refs or a top-level field. Every other list and field of the document is returned unchanged,
+  so no reference or path is missing from the answer.
+rationale: Repeated lists multiply the size of the answer for a large artifact without adding information.

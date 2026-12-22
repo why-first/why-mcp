@@ -16,7 +16,7 @@ It is experimental. It is one small executable that only reads your repositories
 |---|---|
 | `search` | Find artifacts by topic words. Word stems match, results whose name holds all terms rank first, and a `partial` mark says that only some terms matched. Obsolete requirements and superseded decisions are marked and rank below active artifacts. |
 | `find_text` | Find a path, key or phrase in the artifacts and in the documentation that the repository lists. Historical artifacts are marked and listed last. With 0 hits in one repository while others are served, it points to `repo="all"`. |
-| `get` | Read one artifact in full, with its relations. |
+| `get` | Read one artifact in full, with its relations. Each list is stated once: `document` omits a list that the relations or another field of the answer already hold. |
 | `neighbors` | Walk an artifact's relations up to a depth, filtered by type, in both directions and across repositories. Show each start artifact's relation count and hub status, plus hub details for components and contracts near or above their limit. |
 | `related` | Rank the requirements that share a component, decision, contract, test file or area with one requirement. |
 | `for_files` | Name file owners, the requirements they realize and the tests that cite them. Show hub details near or above the limit. For unowned paths, use declared `code` patterns to show which need a component. |

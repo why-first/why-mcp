@@ -674,6 +674,7 @@ fn get_record(view: &View, id: &str, include_files: bool, include_schema: bool) 
         })
         .collect();
     n.set("relations", Json::Arr(relations));
+    omit_stated_lists(&mut n, view, id);
     let kind = n
         .get("type")
         .and_then(Json::as_str)
@@ -741,6 +742,38 @@ fn get_record(view: &View, id: &str, include_files: bool, include_schema: bool) 
         }
     }
     n
+}
+
+/// Drops each list of the document whose entries the record states elsewhere.
+fn omit_stated_lists(record: &mut Json, view: &View, id: &str) {
+    let Some(Json::Obj(fields)) = record.get("document") else {
+        return;
+    };
+    let mut stated: BTreeSet<String> = view
+        .hop(&[id.to_string()])
+        .into_iter()
+        .map(|r| r.s.id)
+        .collect();
+    stated.extend(view.unresolved(id));
+    let files = record.get("files").and_then(Json::as_list);
+    stated.extend(
+        files
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_str)
+            .map(str::to_string),
+    );
+    let is_stated = |entry: &Json| entry.as_str().is_some_and(|e| stated.contains(e));
+    let kept = fields
+        .iter()
+        .filter(|(_, value)| {
+            value
+                .as_list()
+                .is_none_or(|list| list.is_empty() || !list.iter().all(is_stated))
+        })
+        .cloned()
+        .collect();
+    record.set("document", Json::Obj(kept));
 }
 
 fn get(view: &View, args: &Args) -> Json {
