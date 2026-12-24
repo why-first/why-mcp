@@ -7,11 +7,12 @@ use anyhow::Result;
 
 use crate::config::{Config, Repo, expand};
 use crate::discovery::{Registry, checkout_of, find_by_name, is_path};
-use crate::fresh::Served;
+use crate::fresh::{Built, Served};
 use crate::glob::any_match;
 use crate::graph::{Graph, Hit, RelationCount, Seen, Summary, View};
 use crate::ingest::is_qref;
 use crate::json::{Json, float_text, round};
+use crate::startup::{Queue, group};
 use crate::telemetry::Telemetry;
 
 pub const VERSION: &str = "why-1";
@@ -37,6 +38,7 @@ pub struct Server {
     pub served: Served,
     pub telemetry: Telemetry,
     registry: Registry,
+    queue: Queue,
 }
 
 // ---- arguments -----------------------------------------------------------------------------------------------
@@ -150,6 +152,7 @@ impl Server {
             served: Served::new()?,
             telemetry,
             registry,
+            queue: Queue::default(),
         })
     }
 
@@ -159,15 +162,139 @@ impl Server {
         self.registry.repos(&self.config)
     }
 
+    /// Bring the graphs up to date, without those that are still being built.
     pub fn ensure_fresh(&mut self) -> Result<bool> {
         self.registry.refresh(&self.config, false);
-        self.served.ensure_fresh(&self.repos(), false)
+        let mut repos = self.repos();
+        repos.retain(|r| !self.queue.is_pending(&r.name));
+        self.served.ensure_fresh(&repos, false)
+    }
+
+    /// Queue every graph to be built one by one, those of the session's group first. Until `built` received
+    /// them, `missing` names what a call has to wait for.
+    pub fn plan_builds(&mut self) {
+        self.registry.refresh(&self.config, false);
+        let session = self.registry.session().map(std::path::Path::to_path_buf);
+        let session = session.and_then(|folder| self.registry.adopt(&self.config, &folder));
+        let repos = self.repos();
+        for repo in &repos {
+            self.queue.add(repo.clone());
+        }
+        if let Some(name) = session {
+            self.queue.prioritize(&group(&repos, &name));
+            self.queue.prioritize(&BTreeSet::from([name]));
+        }
+    }
+
+    /// The repository to build next; none while one is being built or when all are.
+    pub fn next_build(&mut self) -> Option<Repo> {
+        self.queue.start_next()
+    }
+
+    /// Take over the graph of a repository that `next_build` named, or none when it could not be built.
+    pub fn built(&mut self, name: &str, graph: Option<Built>) {
+        self.queue.finish(name);
+        if let Some(graph) = graph {
+            self.served.add(name, graph);
+        }
+    }
+
+    /// Build these repositories before all others.
+    pub fn prioritize(&mut self, names: &BTreeSet<String>) {
+        self.queue.prioritize(names);
+    }
+
+    /// The repositories that a tool call still has to wait for, so that it never answers from a part of what
+    /// it depends on.
+    pub fn missing(&mut self, tool: &str, arguments: &Json) -> BTreeSet<String> {
+        if !self.queue.is_active() {
+            return BTreeSet::new();
+        }
+        let mut needed = self.needed(tool, arguments);
+        needed.retain(|name| self.queue.is_pending(name));
+        needed
+    }
+
+    fn needed(&mut self, tool: &str, arguments: &Json) -> BTreeSet<String> {
+        match tool {
+            "search" | "find_text" | "get" | "neighbors" | "related" | "for_files"
+            | "read_file" | "reindex" => {}
+            "feedback" if self.telemetry.enabled => {}
+            _ => return BTreeSet::new(),
+        }
+        let mut args = match arguments {
+            Json::Obj(_) => arguments.clone(),
+            _ => Json::obj(),
+        };
+        let everywhere = args.get("repo").and_then(Json::as_str) == Some("all")
+            && matches!(tool, "search" | "find_text");
+        if !everywhere {
+            args = qualified(args);
+        }
+        let given = args.get("repo").and_then(Json::as_str).unwrap_or("");
+        let located = if everywhere || tool == "reindex" {
+            None
+        } else {
+            match self.locate(given) {
+                Ok(name) => Some(name),
+                Err(_) => return BTreeSet::new(),
+            }
+        };
+        let repos = self.repos();
+        for repo in &repos {
+            self.queue.add(repo.clone());
+        }
+        let all = || repos.iter().map(|r| r.name.clone()).collect();
+        let Some(mut name) = located else {
+            return all();
+        };
+        if name.is_empty() {
+            let mut searchable = repos.iter().filter(|r| !r.name.contains('@'));
+            if let (Some(only), None) = (searchable.next(), searchable.next()) {
+                name.clone_from(&only.name);
+            }
+        }
+        if !repos.iter().any(|r| r.name == name) {
+            return all();
+        }
+        let ids = id_list(&args);
+        let mut needed = group(&repos, &name);
+        for (repo, _) in ids.iter().filter_map(|i| split_qualified(i)) {
+            if repos.iter().any(|r| r.name == repo) {
+                needed.extend(group(&repos, repo));
+            }
+        }
+        if needed.iter().any(|n| self.queue.is_pending(n)) {
+            return needed;
+        }
+        let Some(state) = self.graph().states.get(&name) else {
+            return all(); // the error lists the served repositories
+        };
+        let looked_up_everywhere = matches!(tool, "get" | "neighbors")
+            && ids.iter().any(|id| {
+                let elsewhere = split_qualified(id)
+                    .is_some_and(|(repo, _)| self.graph().states.contains_key(repo));
+                !elsewhere && !state.nodes.contains(id)
+            });
+        if looked_up_everywhere {
+            return all();
+        }
+        needed
     }
 
     /// Look for repositories again and rebuild every graph.
     pub fn reindex(&mut self) -> Result<bool> {
         self.registry.refresh(&self.config, true);
         self.served.ensure_fresh(&self.repos(), true)
+    }
+
+    /// `locate`, with the graph of a checkout that was not served before already built.
+    fn locate_fresh(&mut self, given: &str) -> std::result::Result<String, String> {
+        let name = self.locate(given)?;
+        if !self.graph().states.contains_key(&name) && self.repos().iter().any(|r| r.name == name) {
+            self.ensure_fresh().map_err(|e| e.to_string())?;
+        }
+        Ok(name)
     }
 
     /// The served repository that a `repo` argument means: a name, alias or source, or the folder the agent
@@ -183,23 +310,18 @@ impl Server {
                     folder.display()
                 ));
             };
-            self.ensure_fresh().map_err(|e| e.to_string())?;
             return Ok(name);
         }
         let mut found = find_by_name(&self.repos(), given).cloned();
         if found.is_none() && !given.is_empty() {
             self.registry.refresh(&self.config, true);
             found = find_by_name(&self.repos(), given).cloned();
-            if found.is_some() {
-                self.ensure_fresh().map_err(|e| e.to_string())?;
-            }
         }
         let Some(repo) = found else {
             return Ok(given.to_string());
         };
         if let Some(session) = self.registry.session_checkout_of(&self.config, &repo) {
             if let Some(name) = self.registry.adopt(&self.config, &session) {
-                self.ensure_fresh().map_err(|e| e.to_string())?;
                 return Ok(name);
             }
         }
@@ -275,7 +397,7 @@ impl Server {
                 .and_then(Json::as_str)
                 .unwrap_or("")
                 .to_string();
-            let given = match self.locate(&given) {
+            let given = match self.locate_fresh(&given) {
                 Ok(name) => name,
                 Err(message) => return Ok(Output::Text(message)),
             };
@@ -330,7 +452,8 @@ impl Server {
             "search" => Output::Text(search(&view, args)),
             "find_text" => {
                 let mut text = find_text(&view, args);
-                if text.starts_with("0 hits") && graph.repos().len() > 1 {
+                if text.starts_with("0 hits") && (graph.repos().len() > 1 || self.queue.is_active())
+                {
                     text = format!(
                         "0 hits in {repo}; other repositories are served, try repo=\"all\""
                     );
@@ -449,7 +572,10 @@ impl Server {
     /// as `recorded_repo` names it, else the absolute path of the checkout or folder that a path argument names,
     /// else nothing.
     fn feedback_repo(&mut self, given: &str) -> String {
-        let served = self.locate(given).ok().and_then(|n| self.resolve(&n).ok());
+        let served = self
+            .locate_fresh(given)
+            .ok()
+            .and_then(|n| self.resolve(&n).ok());
         if let Some(name) = served {
             return self.recorded_repo(&name);
         }

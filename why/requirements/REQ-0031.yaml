@@ -1,0 +1,8 @@
+id: REQ-0031
+name: Answers While the Graphs Are Built
+area: serving
+description: >-
+  The server answers initialize, ping and tools/list without waiting for a graph and builds the graphs in the background, first those of the repository it was started in, which it serves from the start, and of the group of that repository: the repositories it links, those that link it and those that supersede a decision of one of these. A tool call waits until the group of its repository is built, or every repository when it looks across them, moves what it waits for before all other builds, and answers as it would with every graph built. A repository that cannot be built delays no other and leaves no call waiting.
+rationale: A client gives up on a server that does not connect in time, and an agent must not take an answer from part of what it depends on for the whole.
+decisions:
+- DEC-0005

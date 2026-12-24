@@ -5,5 +5,6 @@ mod ingest;
 mod protocol;
 mod search;
 mod server;
+mod startup;
 mod support;
 mod web;

@@ -3,6 +3,7 @@ name: MCP Server
 purpose: Offers the tools to agents over standard input and output and starts the executable.
 scope:
 - Implements the protocol and registers the tools with their instructions.
+- Answers while the graphs are built and holds a tool call until what it depends on is built.
 - Explains how unowned paths relate to the repository's code patterns.
 - Reads files that a repository offers.
 - Records usage and feedback when telemetry is on.
@@ -40,3 +41,4 @@ requirements:
 - REQ-0028
 - REQ-0029
 - REQ-0030
+- REQ-0031

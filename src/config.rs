@@ -20,6 +20,8 @@ pub struct Repo {
     pub alias: String,
     /// The source declared in why/repository.yaml, for example `github:owner/name`; empty when it does not say.
     pub source: String,
+    /// The aliases in the `linked` list of why/repository.yaml.
+    pub linked: Vec<String>,
     /// Glob patterns for product code; absent when why/repository.yaml does not declare them.
     pub code: Option<Vec<String>>,
     /// Glob patterns for test files; empty means: detect by convention.
@@ -201,6 +203,14 @@ fn declared(mut repo: Repo) -> Repo {
             repo.alias = text("alias").to_string();
             repo.source = text("source").to_string();
         }
+        repo.linked = file
+            .get("linked")
+            .and_then(Json::as_list)
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| entry.get("alias").and_then(Json::as_str))
+            .map(str::to_string)
+            .collect();
         repo.code = strings(file.get("code"));
         if let Some(tests) = strings(file.get("tests")).filter(|t| !t.is_empty()) {
             repo.tests = tests;

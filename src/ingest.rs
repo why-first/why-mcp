@@ -824,6 +824,29 @@ fn load_tests(repo: &Repo, loaded: &mut Loaded) {
     }
 }
 
+/// The repositories whose decisions the decisions of `repo` supersede, without building its graph.
+#[must_use]
+pub fn superseded_repos(repo: &Repo) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for file in files_below(&repo.root.join("why/decisions"), &[".yaml"]) {
+        let Ok(text) = fs::read_to_string(&file) else {
+            continue;
+        };
+        if !text.contains("supersedes") {
+            continue;
+        }
+        let Some(doc) = yaml::parse(&text).ok().flatten() else {
+            continue;
+        };
+        if let Some(value) = doc.get("supersedes") {
+            for text in all_texts(value) {
+                out.extend(find_refs(&text).into_iter().filter_map(|(repo, _)| repo));
+            }
+        }
+    }
+    out
+}
+
 /// Reads why/, the test files and the documentation of one repository.
 pub fn load(repo: &Repo) -> Result<Loaded> {
     let mut loaded = Loaded::default();

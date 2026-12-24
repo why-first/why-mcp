@@ -171,6 +171,12 @@ impl Registry {
         Some(name)
     }
 
+    /// The checkout the server was started in.
+    #[must_use]
+    pub fn session(&self) -> Option<&Path> {
+        self.session.as_deref()
+    }
+
     /// The checkout the server was started in, when it is another checkout of `repo`.
     #[must_use]
     pub fn session_checkout_of(&self, config: &Config, repo: &Repo) -> Option<PathBuf> {

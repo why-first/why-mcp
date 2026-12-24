@@ -5,6 +5,7 @@ scope:
 - Parses artifacts, contract documents and Markdown.
 - Finds references, test citations and documentation.
 - Fingerprints the source files and rebuilds changed repositories, keeping the previous graph on a half-written file.
+- Orders the builds after the start and names the repositories that an answer depends on.
 out_of_scope:
 - description: Deciding which repositories are served.
   owner: COMP-0001
@@ -15,6 +16,7 @@ must_not:
 files:
 - src/ingest.rs
 - src/fresh.rs
+- src/startup.rs
 depends_on:
 - COMP-0001
 - COMP-0003
@@ -25,3 +27,4 @@ requirements:
 - REQ-0005
 - REQ-0006
 - REQ-0012
+- REQ-0031

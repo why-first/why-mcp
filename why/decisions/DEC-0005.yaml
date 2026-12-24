@@ -1,0 +1,8 @@
+id: DEC-0005
+name: Graphs Are Built in the Background, Not on Demand
+context: >-
+  Building all graphs before the first message is read takes longer the more and the larger the served repositories are, until clients give up on the connection. Loading a repository only when a call names it would avoid the wait, but search across repositories, incoming references and the lookup of an id in another repository need graphs that no call names.
+decision: >-
+  Every served graph is still built after the start, one after another in the background. Only the order follows the need: the group of the session's repository first, then whatever a waiting call depends on. A cross-repository reference needs its alias in the linked list of the repository file, so the lists, read before any graph, say which repositories an answer depends on.
+rationale: >-
+  The handshake no longer depends on the number of repositories, a session soon has its own answers, and no call or tool of an agent has to manage what is loaded.

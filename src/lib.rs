@@ -8,6 +8,7 @@ pub mod graph;
 pub mod ingest;
 pub mod json;
 pub mod mcp;
+mod startup;
 pub mod telemetry;
 pub mod tools;
 pub mod web;

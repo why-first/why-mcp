@@ -220,6 +220,8 @@ docs:
 
 Each repository becomes a graph in memory: nodes for requirements, decisions, components, API contracts and contracts, the documents inside `why/` and the test files, and one relation per reference (`DECIDED_BY`, `REALIZES`, `DEPENDS_ON`, `DELEGATES_TO`, `SPECIFIES`, `CONTAINS`, `SUPERSEDES`, `DOCUMENTED_BY`, `LINKS_TO`, `VERIFIES`, `MENTIONS`). A relation is stored once and followed in both directions. SQLite full-text search with word stems and weighted columns ranks the results. The graph is rebuilt when a source file changes, and a half-written file keeps the previous graph.
 
+The server connects at once and builds the graphs in the background: first the repository it was started in (which is served from then on, also when it is under no root), the repositories in its `linked` list and those that link it or supersede one of their decisions, then all others. A tool call waits only for the repository it asks about and its group, which it moves to the front; `repo="all"`, `reindex` and a lookup of an id that the repository does not have wait for every repository. An answer is the same as with every graph built. `why-mcp web` builds all graphs before it serves.
+
 ## Web UI
 
 `why-mcp web` starts a read-only browser view on `http://127.0.0.1:8765`: the artifacts by type, their relations and search (`--port` changes the port). It is never started by the MCP server and listens on the local machine only; do not expose it to a network. Stop it with Ctrl+C.
