@@ -88,13 +88,13 @@ jobs:
       - name: Build native candidate
         run: mise run build --offline
       - name: Validate native candidate behavior
-        uses: christianpflugradt/repository-catalog/actions/release/governance@488575e110f8698b5ecb30feea8315e8bf2a4b4e # updates/actions/release
+        uses: christianpflugradt/repository-catalog/actions/release/governance@6e79691bd452d98b19a13c0f77098a94d799db17 # updates/actions/release
         with:
           context: ${{ matrix.target }}
       - name: Package smoke-tested candidate
         run: mise run package
       - name: Record release candidate evidence
-        uses: christianpflugradt/repository-catalog/actions/release/evidence@488575e110f8698b5ecb30feea8315e8bf2a4b4e # updates/actions/release
+        uses: christianpflugradt/repository-catalog/actions/release/evidence@6e79691bd452d98b19a13c0f77098a94d799db17 # updates/actions/release
         with:
           operation: record
           version: ${{ needs.plan.outputs.version }}
@@ -125,7 +125,7 @@ jobs:
           experimental: true
           version: 2026.12.12
       - name: Verify complete release candidate evidence
-        uses: christianpflugradt/repository-catalog/actions/release/evidence@488575e110f8698b5ecb30feea8315e8bf2a4b4e # updates/actions/release
+        uses: christianpflugradt/repository-catalog/actions/release/evidence@6e79691bd452d98b19a13c0f77098a94d799db17 # updates/actions/release
         with:
           operation: verify
           version: ${{ needs.plan.outputs.version }}
@@ -133,7 +133,7 @@ jobs:
         working-directory: dist
         run: sha256sum -- *.tar.gz > SHA256SUMS
       - name: Publish versioned archives and release notes
-        uses: christianpflugradt/repository-catalog/actions/release/publish-release@488575e110f8698b5ecb30feea8315e8bf2a4b4e # updates/actions/release
+        uses: christianpflugradt/repository-catalog/actions/release/publish-release@6e79691bd452d98b19a13c0f77098a94d799db17 # updates/actions/release
         with:
           version: ${{ needs.plan.outputs.version }}
           source-sha: ${{ needs.plan.outputs.source_sha }}
