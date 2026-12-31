@@ -4,7 +4,7 @@
 //! written to standard output; diagnostics go to standard error.
 
 use std::collections::BTreeSet;
-use std::io::{BufRead, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::sync::mpsc::{Sender, channel};
 use std::thread;
 
@@ -100,8 +100,8 @@ enum Event {
     Built(String, Option<Box<Built>>),
 }
 
-fn read_lines(input: impl BufRead, events: &Sender<Event>) {
-    for line in input.lines() {
+fn read_lines(input: impl Read, events: &Sender<Event>) {
+    for line in BufReader::new(input).lines() {
         if events.send(Event::Line(line)).is_err() {
             return;
         }
@@ -142,7 +142,7 @@ fn send(output: &mut impl Write, answer: Option<Value>) -> std::io::Result<()> {
 /// tool call waits, and only for the repositories it depends on.
 pub fn serve(
     server: &mut Server,
-    input: impl BufRead + Send + 'static,
+    input: impl Read + Send + 'static,
     mut output: impl Write,
 ) -> std::io::Result<()> {
     server.plan_builds();

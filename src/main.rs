@@ -1,4 +1,4 @@
-use std::io::{self, BufReader};
+use std::io;
 use std::process::ExitCode;
 
 use why_mcp::config::Config;
@@ -19,9 +19,9 @@ The repositories to serve are listed in ~/.why-mcp/why.yaml (or $WHY_MCP_HOME/wh
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        None | Some("serve") => run(|server| {
-            mcp::serve(server, BufReader::new(io::stdin()), io::stdout()).map_err(Into::into)
-        }),
+        None | Some("serve") => {
+            run(|server| mcp::serve(server, io::stdin(), io::stdout()).map_err(Into::into))
+        }
         Some("web") => {
             let port = match args.get(1).map(String::as_str) {
                 Some("--port") => args.get(2).and_then(|p| p.parse::<u16>().ok()),
